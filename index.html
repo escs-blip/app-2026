@@ -1,0 +1,33 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#faf7f1"><meta name="apple-mobile-web-app-capable" content="yes"><title>Brisa</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7f1;color:#294c43;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}main,header,nav{max-width:570px;margin:auto;padding:0 18px}header,.line,nav,.options{display:flex;align-items:center;justify-content:space-between;gap:6px}header{padding-top:max(18px,env(safe-area-inset-top))}h1,h2,.brand{font:normal 32px Georgia;margin:8px 0;letter-spacing:-1px}h2{font-size:25px}.brand{font-size:27px}.brand:before{content:'✿';color:#d9805e;margin-right:7px}button,input,select{font:inherit;color:inherit;border:none;background:#f4f3ed;border-radius:13px;padding:11px 9px;min-height:44px;cursor:pointer;max-width:100%;min-width:0}button{font-weight:550;font-size:14px;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.4}button.on,.primary{background:#316858;color:white}.primary{width:100%;font-size:16px;padding:16px;border-radius:17px}.plain,nav button{background:none}.hero{display:flex;align-items:center;justify-content:space-between;padding:8px 0}.hero svg{width:38%;max-width:170px}small,p,.muted{font-size:14px;color:#63766e;line-height:1.5}section,details{background:#fffefa;padding:17px;margin:12px 0;border:1px solid #ede9de;border-radius:21px}summary{cursor:pointer;font-weight:600}.options{margin-top:13px}.options button,nav button{flex:1;padding:8px 2px;font-size:13px}.options button[aria-pressed=true]{background:#336a59;color:white}nav{position:fixed;bottom:0;background:#fffefa;left:0;right:0;border-top:1px solid #e7e5dc;padding:5px 10px max(5px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0}nav button.active{color:#285f4a;background:#e4efe6}nav svg{display:block;margin:0 auto 4px}main{padding-bottom:120px}.dot{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;margin-right:9px;background:#f9e3d8;color:#ab563d;vertical-align:middle}.dot svg{width:19px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #eeeae2;overflow-wrap:anywhere}.row:last-child{border:0}dialog{width:min(94%,450px);border:0;border-radius:24px;background:#fffefa;color:inherit;padding:19px;max-height:90dvh}dialog::backdrop{background:#162f2a66}label{display:block;margin:13px 0;font-size:14px}input:not([type=checkbox]),select{width:100%;display:block;margin-top:5px;font-size:16px}input[type=checkbox]{min-height:auto;accent-color:#316858}dialog button,details button{margin-top:7px}.wide{width:100%}.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.grid button{padding:3px;min-height:38px}.past{background:#dceae0}.pain{background:#f7d5c3}.bar{height:7px;background:#ebece5;border-radius:8px;margin:6px 0 14px}.bar div{background:#80aa95;height:100%;border-radius:8px}#warn{background:#ffe1c9;color:#692e17;text-align:center}#notice{text-align:center;font-size:13px;padding-top:5px}b,strong{font-weight:600}button{overflow-wrap:anywhere} .compare{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr;gap:0;margin-top:14px;align-items:stretch;font-size:14px}.compare>*{padding:11px 5px;border-bottom:1px solid #eeeae2;overflow-wrap:anywhere}.compare>b{text-align:center}.compare small{display:block;font-weight:normal}.steps{padding-left:20px;color:#63766e;font-size:14px;line-height:1.6}.steps li{margin-bottom:6px}.download{display:block;text-align:center;padding:12px;color:#316858;font-weight:600} @media print{nav,button,header,#notice,#warn{display:none}section{break-inside:avoid}body{background:white}main{padding:0}}
+
+#context summary{padding:5px 0}
+#context summary small{font-weight:400}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 9px}
+.chips button{padding:10px 12px;margin:0;background:#f0f2ec;color:#345448;line-height:1.3}
+.chips button[aria-pressed=true]{background:#316858;color:white}
+.chips button[aria-pressed=true]::before{content:"✓ ";font-weight:bold}
+.cycle{border-top:1px solid #e8e8df;margin-top:17px;padding-top:15px}
+.cycle h3{font-size:16px;margin:0}
+.cycle p{margin:8px 0 4px}
+.cycle p b{color:#365c50}
+.cycle button:not(.plain){background:#f5e5dd;color:#824633}
+.cycle-report .row{justify-content:flex-start;align-items:baseline;font-size:14px;line-height:1.5}
+.cycle-report .row b{white-space:nowrap}
+#startDay{min-height:48px;appearance:none;-webkit-appearance:none}
+#removeStart,#startError{color:#923c30}
+@media print{section.cycle-report{break-inside:auto}.row{break-inside:avoid}}
+
+.factor-group h3{font-size:16px;margin:18px 0 0}
+.factor-group .chips{margin:8px 0 0}
+#context .chips button{padding:10px 11px}
+#context [data-factor=rest][aria-pressed=true],#context [data-factor=pleasure][aria-pressed=true]{background:#526847}
+.follow table{border-collapse:collapse;table-layout:fixed;font-size:14px;width:100%;line-height:1.35}
+.follow th,.follow td{padding:10px 3px;text-align:center;border-bottom:1px solid #e8e8df;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.follow th:first-child{width:40%;text-align:left}
+.follow tbody th{font-weight:400}
+.follow thead{background:#edf4ec}
+@media print{section.follow{break-inside:auto}.follow tr{break-inside:avoid}}
+</style>
+<header><span class="brand">Brisa</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="warn" role="alert"></div><main></main><nav></nav><dialog></dialog><script src="app.js"></script></html>
