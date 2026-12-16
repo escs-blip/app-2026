@@ -15,6 +15,8 @@ const factors = [
  ['sensory','Excesso de estímulos'],
  ['demand','Dia muito exigente'],
  ['stress','Estresse emocional'],
+ ['sensitivity','Maior sensibilidade emocional'],
+ ['crying','Episódio de choro'],
  ['routine','Mudança de rotina'],
  ['mental','Trabalho ou estudo intenso'],
  ['focus','Hiperfoco prolongado'],
@@ -75,7 +77,7 @@ function cycleCard(){
 const factorGroups=[
  ['Demanda cognitiva',['mental','focus','decisions']],
  ['Recuperação',['rest','pleasure']],
- ['Outros fatores',['sensory','stress','routine','demand','pms']]
+ ['Outros fatores',['sensory','stress','sensitivity','crying','routine','demand','pms']]
 ]
 function contextCard(d){
  const picked=d.context||[]
