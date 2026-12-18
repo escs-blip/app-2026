@@ -29,5 +29,12 @@
 .follow tbody th{font-weight:400}
 .follow thead{background:#edf4ec}
 @media print{section.follow{break-inside:auto}.follow tr{break-inside:avoid}}
+@media print{.appetite{display:none!important}}
+.appetite .options{display:grid;grid-template-columns:repeat(5,1fr)}
+.appetite .options button{line-height:1.6;font-size:13px}
+.appetite th:first-child{width:25%}
+.appetite table :is(td,th){padding:9px 1px;font-size:13px}
+@media(max-width:500px){.appetite .options{grid-template-columns:repeat(3,1fr)}}
 </style>
 <header><span class="brand">Brisa</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="warn" role="alert"></div><main></main><nav></nav><dialog></dialog><script src="app.js"></script></html>
+

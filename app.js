@@ -191,12 +191,81 @@ function contextReport(keys){
  return overview+energyPanel(keys)+cycle
 }
 
+const appetiteLabels=['Ausente','Reduzido','Habitual','Aumentado','Excessivo']
+const level=v=>v>0?'+'+v:String(v).replace('-','−')
+const validAppetite=v=>Number.isInteger(v)&&Math.abs(v)<=2
+function appetiteCard(d){
+ return `<section class="appetite"><b><span class="dot" style="background:#ede8da">◐</span>Apetite</b>
+ <div class="options" role="group" aria-label="Apetite">${appetiteLabels.map((label,i)=>`<button aria-pressed="${d.appetite===i-2}" onclick="set('appetite',${i-2})">${level(i-2)}<br>${label}</button>`).join('')}</div></section>`
+}
+const appetiteMetrics=[
+ ['Tempo médio de sono',d=>d.minutes,duration],
+ ['Sono bom ou ótimo',d=>d.sleep>=3,'sleep'],
+ ['Humor bom ou ótimo',d=>d.mood>=3,'mood'],
+ ['Disposição boa ou ótima',d=>d.energy>=3,'energy'],
+ ['Cefaleia',d=>d.pain>0,'pain'],
+ ['Uso de hipnótico',d=>d.hyp===1,'hyp'],
+ ['Dia médio do ciclo',(_,k,starts)=>cycleAt(starts,k).number,n=>String(n)],
+ ...factors.map(([id,name])=>[name,d=>d.context.includes(id),'context'])
+]
+function appetiteTable(keys,index){
+ const [label,read,field]=appetiteMetrics[index],numeric=typeof field==='function',starts=startsOf(db.days)
+ function cell(group,offset){
+  const values=[]
+  for(const k of group){
+   const dayKey=later(k,offset),d=db.days[dayKey]
+   if(!d||(!numeric&&d[field]==null))continue
+   const value=read(d,dayKey,starts)
+   if(value!=null)values.push(value)
+  }
+  if(!values.length)return '<td>—</td>'
+  const n=values.length,yes=values.filter(Boolean).length
+  return numeric?`<td>${field(Math.round(values.reduce((a,b)=>a+b,0)/n))}<br><small>n=${n}</small></td>`:`<td>${Math.round(100*yes/n)}%<br><small>${yes}/${n}</small></td>`
+ }
+ return `<table aria-label="${label}"><thead><tr><th>Apetite</th><th>Véspera</th><th>No dia</th><th>Dia após</th></tr></thead><tbody>${['Abaixo','Habitual','Acima'].map((name,i)=>{
+  const group=keys.filter(k=>Math.sign(db.days[k].appetite)===i-1)
+  return `<tr><th>${name}</th>${[-1,0,1].map(n=>cell(group,n)).join('')}</tr>`
+ }).join('')}</tbody></table><p>${numeric?'n indica quantos dias entraram na média.':'A fração mostra em quantos dias com resposta o item foi registrado.'} Só entram datas com os dois dados, inclusive entre meses. O sono fica na data de despertar. Associações não indicam causa.</p>`
+}
+function updateAppetiteTable(index){
+ const keys=Object.keys(db.days).filter(k=>k.startsWith(month+'-')&&validAppetite(db.days[k].appetite))
+ $('#appetiteTable').innerHTML=appetiteTable(keys,index)
+}
+function appetiteReport(days){
+ const score=k=>db.days[k]?.appetite,keys=days.filter(k=>validAppetite(score(k)))
+ if(!keys.length)return ''
+ const x=i=>26+i*284/(days.length-1),y=v=>74-v*30
+ function plot(values,colour,r){
+  return values.map((v,i)=>v==null?'':(values[i-1]==null?'':`<line x1="${x(i-1)}" y1="${y(values[i-1])}" x2="${x(i)}" y2="${y(v)}" stroke="${colour}" stroke-width="${r-0.5}"/>`)+`<circle cx="${x(i)}" cy="${y(v)}" r="${r}" fill="${colour}"><title>${shortDate(days[i])} · ${level(+v.toFixed(2))}</title></circle>`).join('')
+ }
+ const means=days.map(k=>{
+  const week=Array.from({length:7},(_,i)=>score(later(k,-i)))
+  return week.every(validAppetite)?week.reduce((a,b)=>a+b,0)/7:null
+ })
+ function streak(sign){
+  let run=0,best=0
+  for(const k of days){run=Math.sign(score(k))===sign?run+1:0;best=Math.max(best,run)}
+  return best
+ }
+ return `<section class="appetite follow"><h2>Apetite</h2><small>${pluralDays(keys.length)} com avaliação</small>
+ <svg viewBox="0 0 325 160" width="100%" font-size="11" fill="#435c56" role="img" aria-label="Apetite por dia do mês. Zero indica o habitual.">
+ ${[-2,-1,0,1,2].map(v=>`<text x="2" y="${y(v)+4}">${level(v)}</text><path d="M22 ${y(v)}H315" stroke="${v?'#e7e4de':'#85958e'}"/>`).join('')}
+ ${[0,6,13,20,days.length-1].map(i=>`<text x="${x(i)}" y="154" text-anchor="middle">${i+1}</text>`).join('')}
+ ${plot(days.map(score),'#486579',2.7)}${plot(means,'#b16b32',2)}
+ </svg><small><b style="color:#486579">● Diário</b>　<b style="color:#99511f">● Média de 7 dias</b><br>A média aparece após sete dias seguidos com registro. Lacunas indicam dias sem resposta.</small>
+ <p>Maior sequência no mês abaixo do habitual · ${pluralDays(streak(-1))}<br>Acima do habitual · ${pluralDays(streak(1))}</p>
+ <details><summary>Dias por intensidade</summary>${appetiteLabels.map((l,i)=>bar(level(i-2)+' · '+l,keys.map(score),i-2)).join('')}</details>
+ <label>Comparar com<select onchange="updateAppetiteTable(this.selectedIndex)">${appetiteMetrics.map(([l])=>`<option>${l}</option>`).join('')}</select></label>
+ <div id="appetiteTable">${appetiteTable(keys,0)}</div></section>`
+}
+
 function day(){
 let d=db.days[date]||{},now=date===today()
 return `<div class="hero"><div><small>${fmt(date,{weekday:'long',day:'numeric',month:'long'})}</small><h1>${now?'Como você está?':'Seu registro'}</h1></div>${art}</div>
 <button class="primary" onclick="quick()">${icon(8)}　Tomei um medicamento</button>
 <div id="notice" aria-live="polite">${msg||'Toque nas opções · salvamento automático'}</div>${db.med.map((a,i)=>a.date===date?'<button class="row wide" onclick="edit('+i+')">'+a.time+' · '+esc(a.name||'Completar registro')+' '+esc(a.dose)+'<span>›</span></button>':'').join('')}
 ${fields.map(([k,t,labels],i)=>`<section><b><span class="dot" style="background:${['#fae2d6','#e8e4f6','#f8e9c2','#dfede0'][i]};color:#445c52">${icon(i+4)}</span>${t}</b>${i===1?'<small> · última noite</small>':''}<div class="options">${labels.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>${i===1?`<label class="line" style="margin-bottom:0">Tempo dormido<input aria-label="Tempo dormido em horas e minutos" style="width:115px" placeholder="7h 30" value="${d.minutes==null?'':duration(d.minutes)}" onchange="hours(this)"></label><div style="margin-top:14px"><small>Usou hipnótico para dormir na última noite?</small><div class="options">${sleepUseLabels.map((l,j)=>`<button aria-pressed="${d.hyp===j}" onclick="set('hyp',${j})">${l}</button>`).join('')}<button aria-pressed="${d.hyp==null}" onclick="set('hyp','')">Não informar</button></div><small>Vale tanto antes quanto depois da meia-noite.</small></div>`:i===0&&d.pain?'<label><input type="checkbox" '+(d.mig?'checked':'')+' onchange="set(\'mig\',true)"> Foi enxaqueca</label>':''}</section>`).join('')}
+${appetiteCard(d)}
 ${contextCard(d)}
 <button class="wide" onclick="go(1)">Consultar outro dia</button>${raw&&Date.now()-(db.savedCopy||db.first||Date.now())>604800000?'<p>Que tal guardar uma cópia? <button onclick="go(3)">Backup</button></p>':''}`}
 function duration(n){return Math.floor(n/60)+'h '+pad(n%60)}
@@ -229,7 +298,7 @@ function overview(){
 let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório mensal'}</h1><div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro</p>`
 if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${a.time}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
 let vals=k=>rows.map(r=>r[k]).filter(x=>x!=null),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
-return title+`<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p><button class="primary" onclick="print()">Imprimir ou salvar em PDF</button>`}
+return title+`<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p><button class="primary" onclick="print()">Imprimir ou salvar em PDF</button>`}
 function bar(l,v,j){let n=v.filter(x=>x===j).length;return '<div class="line"><small>'+l+'</small>'+n+'</div><div class="bar"><div style="width:'+100*n/(v.length||1)+'%"></div></div>'}
 function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Restaurar ou verificar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section><section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. Apenas o arquivo de backup é criptografado pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small>${offline}</small><p>Brisa · versão 4</p></section>`}
 let offline='Modo offline ainda não confirmado.'
@@ -249,7 +318,7 @@ function validBackup(obj){
  if(!obj||typeof obj!=='object'||!obj.days||typeof obj.days!=='object'||Array.isArray(obj.days)||!Array.isArray(obj.med)||!Array.isArray(obj.fav))return false
  const validDate=realDate
  const medOk=a=>a&&typeof a.name==='string'&&typeof a.dose==='string'&&Array.isArray(a.tags)&&a.tags.every(t=>Number.isInteger(t)&&t>=0&&t<cats.length)
- return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> k==='period'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1:fields.some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)&&(!('note'in a)||typeof a.note==='string'))
+ return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> k==='appetite'?validAppetite(v):k==='period'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1:fields.some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)&&(!('note'in a)||typeof a.note==='string'))
 }
 function backup(read){
  openBox(read?'Verificar ou restaurar':'Criar cópia',`<p>${read?'Escolha o arquivo .enc que salvou em Arquivos. Verificar não substitui seus registros.':'A cópia será criptografada antes de sair do aparelho. Guarde a senha em um local seguro.'}</p><form>${read?'<label>Arquivo de backup<input aria-label="Arquivo de backup" type="file" accept=".enc,application/octet-stream" required></label>':''}<label>Senha de pelo menos 10 caracteres<input type="password" minlength="10" required autocomplete="off"></label>${read?'':'<label>Repita a senha<input type="password" minlength="10" required autocomplete="off"></label>'}<button class="primary">${read?'Verificar arquivo':'Preparar cópia'}</button></form><div id="status" aria-live="polite"></div>`)
@@ -290,3 +359,4 @@ let last=today()
 function rollover(){if(last!==today()&&!dlg.open){if(date===last&&page===0)go(0);last=today()}}
 document.addEventListener('visibilitychange',rollover)
 setInterval(rollover,30000)
+
