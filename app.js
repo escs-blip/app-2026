@@ -196,6 +196,7 @@ const level=v=>v>0?'+'+v:String(v).replace('-','−')
 const validAppetite=v=>Number.isInteger(v)&&Math.abs(v)<=2
 function appetiteCard(d){
  return `<section class="appetite"><b><span class="dot" style="background:#ede8da">◐</span>Apetite</b>
+ <span class="print-only">${validAppetite(d.appetite)?level(d.appetite)+' · '+appetiteLabels[d.appetite+2]:'Sem registro'}</span>
  <div class="options" role="group" aria-label="Apetite">${appetiteLabels.map((label,i)=>`<button aria-pressed="${d.appetite===i-2}" onclick="set('appetite',${i-2})">${level(i-2)}<br>${label}</button>`).join('')}</div></section>`
 }
 const appetiteMetrics=[
@@ -222,7 +223,7 @@ function appetiteTable(keys,index){
   const n=values.length,yes=values.filter(Boolean).length
   return numeric?`<td>${field(Math.round(values.reduce((a,b)=>a+b,0)/n))}<br><small>n=${n}</small></td>`:`<td>${Math.round(100*yes/n)}%<br><small>${yes}/${n}</small></td>`
  }
- return `<table aria-label="${label}"><thead><tr><th>Apetite</th><th>Véspera</th><th>No dia</th><th>Dia após</th></tr></thead><tbody>${['Abaixo','Habitual','Acima'].map((name,i)=>{
+ return `<table aria-label="${label}"><caption class="print-only">${label}</caption><thead><tr><th>Apetite</th><th>Véspera</th><th>No dia</th><th>Dia após</th></tr></thead><tbody>${['Abaixo','Habitual','Acima'].map((name,i)=>{
   const group=keys.filter(k=>Math.sign(db.days[k].appetite)===i-1)
   return `<tr><th>${name}</th>${[-1,0,1].map(n=>cell(group,n)).join('')}</tr>`
  }).join('')}</tbody></table><p>${numeric?'n indica quantos dias entraram na média.':'A fração mostra em quantos dias com resposta o item foi registrado.'} Só entram datas com os dois dados, inclusive entre meses. O sono fica na data de despertar. Associações não indicam causa.</p>`
@@ -247,13 +248,16 @@ function appetiteReport(days){
   for(const k of days){run=Math.sign(score(k))===sign?run+1:0;best=Math.max(best,run)}
   return best
  }
- return `<section class="appetite follow"><h2>Apetite</h2><small>${pluralDays(keys.length)} com avaliação</small>
+ return `<section class="appetite follow"><div class="trend"><h2>Apetite</h2><small>${pluralDays(keys.length)} com avaliação</small>
  <svg viewBox="0 0 325 160" width="100%" font-size="11" fill="#435c56" role="img" aria-label="Apetite por dia do mês. Zero indica o habitual.">
  ${[-2,-1,0,1,2].map(v=>`<text x="2" y="${y(v)+4}">${level(v)}</text><path d="M22 ${y(v)}H315" stroke="${v?'#e7e4de':'#85958e'}"/>`).join('')}
  ${[0,6,13,20,days.length-1].map(i=>`<text x="${x(i)}" y="154" text-anchor="middle">${i+1}</text>`).join('')}
  ${plot(days.map(score),'#486579',2.7)}${plot(means,'#b16b32',2)}
  </svg><small><b style="color:#486579">● Diário</b>　<b style="color:#99511f">● Média de 7 dias</b><br>A média aparece após sete dias seguidos com registro. Lacunas indicam dias sem resposta.</small>
  <p>Maior sequência no mês abaixo do habitual · ${pluralDays(streak(-1))}<br>Acima do habitual · ${pluralDays(streak(1))}</p>
+ </div>
+ <div class="print-only"><b>Dias por intensidade</b>
+ ${appetiteLabels.map((label,i)=>`<div class="line"><span>${level(i-2)} · ${label}</span><b>${keys.filter(k=>score(k)===i-2).length}</b></div>`).join('')}</div>
  <details><summary>Dias por intensidade</summary>${appetiteLabels.map((l,i)=>bar(level(i-2)+' · '+l,keys.map(score),i-2)).join('')}</details>
  <label>Comparar com<select onchange="updateAppetiteTable(this.selectedIndex)">${appetiteMetrics.map(([l])=>`<option>${l}</option>`).join('')}</select></label>
  <div id="appetiteTable">${appetiteTable(keys,0)}</div></section>`

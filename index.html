@@ -29,7 +29,13 @@
 .follow tbody th{font-weight:400}
 .follow thead{background:#edf4ec}
 @media print{section.follow{break-inside:auto}.follow tr{break-inside:avoid}}
-@media print{.appetite{display:none!important}}
+@media screen{.print-only{display:none}}
+@media print{
+ .appetite details,.appetite label,.appetite .options{display:none}
+ .appetite .trend,.appetite .print-only,#appetiteTable{break-inside:avoid}
+ .appetite svg{display:block;max-width:440px;margin:auto}
+ .appetite caption{text-align:left;font-weight:600;margin-bottom:8px}
+}
 .appetite .options{display:grid;grid-template-columns:repeat(5,1fr)}
 .appetite .options button{line-height:1.6;font-size:13px}
 .appetite th:first-child{width:25%}
