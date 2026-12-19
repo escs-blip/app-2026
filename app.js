@@ -1,7 +1,74 @@
-const $=s=>document.querySelector(s),dlg=$('dialog'),key='brisa1',pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date()),clock=()=>new Date().toTimeString().slice(0,5),fmt=(d,o)=>new Date(d+'T12:00').toLocaleDateString('pt-BR',o),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),cats=['Analgésico','Hipnótico','Benzodiazepínico','Outro'],paths=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 6H21V21H3ZM3 10H21M8 3V7M16 3V7','M4 20V12M12 20V4M20 20V8','M3 7H21M3 17H21M8 4V10M16 14V20','M5 18V16A9 9 0 1 1 21 12V20H11V16H5M13 6L10 10H14L11 14','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10','M13 2L4 14H11L10 22L20 9H13Z','M5 12L12 5A5 5 0 0 1 19 12L12 19A5 5 0 0 1 5 12M8 9L15 16'],icon=i=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" style="vertical-align:middle"><path d="'+paths[i]+'"/></svg>'
-let db={days:{},med:[],fav:[]},date=today(),month=date.slice(0,7),page=0,msg='',raw=null,blocked=false
-try{raw=localStorage.getItem(key);if(raw)db=JSON.parse(raw);localStorage.setItem('brisaCheck','1')}catch{blocked=true;$('#warn').textContent='Armazenamento indisponível. Não feche sem exportar uma cópia.'}
-function save(m='Salvo neste aparelho'){db.first??=Date.now();try{if(blocked||localStorage.getItem(key)!==raw)throw Error();let t=JSON.stringify(db);localStorage.setItem(key,t);raw=t;msg=m}catch{$('#warn').textContent='Alterações sem salvar. Exporte uma cópia antes de recarregar.';msg=''}render()}
+const $=s=>document.querySelector(s),dlg=$('dialog'),key='brisa1',pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date()),clock=()=>new Date().toTimeString().slice(0,5),fmt=(d,o)=>new Date(d+'T12:00').toLocaleDateString('pt-BR',o),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),cats=['Analgésico','Hipnótico','Benzodiazepínico','Outro'],paths=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 6H21V21H3ZM3 10H21M8 3V7M16 3V7','M4 20V12M12 20V4M20 20V8','M3 7H21M3 17H21M8 4V10M16 14V20','M5 18V16A9 9 0 1 1 21 12V20H11V16H5M13 6L10 10H14L11 14','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10','M13 2L4 14H11L10 22L20 9H13Z','M5 12L12 5A5 5 0 0 1 19 12L12 19A5 5 0 0 1 5 12M8 9L15 16'],icon=i=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" style="vertical-align:middle"><path d="'+paths[i]+'"/></svg>'
+const RELEASE='5.0',FORMAT=1,rescueKey='brisa1-original-protegido'
+let db={days:{},med:[],fav:[]},date=today(),month=date.slice(0,7),page=0,msg='',raw=null
+let loadIssue='',unsaved=false,originalVerified=false
+function compatible(obj){
+ return !!obj && (obj.brisaFormat===undefined||obj.brisaFormat===FORMAT) && validBackup(obj)
+}
+function loadDiary(){
+ try{raw=localStorage.getItem(key)}
+ catch{loadIssue='unavailable';return}
+ if(raw===null)return
+ try{
+  const obj=JSON.parse(raw)
+  if(!compatible(obj)){loadIssue='incompatible';return}
+  db=obj
+ }catch{loadIssue='damaged'}
+}
+function recoveryScreen(){
+ const unreadable=loadIssue==='unavailable'
+ const reason=unreadable?'O navegador não liberou o armazenamento deste aparelho.':
+  loadIssue==='damaged'?'O conteúdo salvo está ilegível.':'Há dados incompletos ou de uma versão que este Brisa não reconhece.'
+ return `<section><h2>Não consegui abrir o diário</h2><p>${reason} O Brisa não substituiu seus registros.</p>
+ <p>Use o ícone habitual. Não apague o app nem limpe os dados do navegador.</p>
+ <button class="primary" onclick="location.reload()">Tentar abrir de novo</button></section>
+ ${unreadable?'':`<section><h2>Recuperação</h2>
+ <p>Guarde o conteúdo original com senha, mesmo que esteja incompleto. Esse arquivo serve para recuperação e fica separado das cópias normais.</p>
+ <button class="wide" onclick="backup(false,true)">Guardar original com senha</button>
+ <p>Se você já tem uma cópia anterior, pode conferir os registros antes de decidir se quer restaurar.</p>
+ <button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button></section>`}
+ ${rescuePanel()}`
+}
+function warning(message=''){
+ const area=$('#warn')
+ area.textContent=message
+ if(message){
+  const retry=document.createElement('button')
+  retry.textContent='Tentar salvar'
+  retry.onclick=()=>save()
+  area.append(' ',retry)
+ }
+}
+// Do not replace the active state when a restore fails. Compare with the
+// exact snapshot read at startup, including the null value on a new device.
+function commitDiary(next,restoring=false){
+ if(loadIssue&&(!restoring||loadIssue==='unavailable'))throw Error('unavailable')
+ if(!compatible(next))throw Error('invalid')
+ const value=JSON.stringify(next)
+ if(localStorage.getItem(key)!==raw)throw Error('conflict')
+ localStorage.setItem(key,value)
+ if(localStorage.getItem(key)!==value)throw Error('readback')
+ raw=value
+ db=next
+ loadIssue=''
+ unsaved=false
+ warning()
+}
+function save(m='Salvo neste aparelho',refresh=true){
+ if(loadIssue)return false
+ db.first??=Date.now()
+ try{commitDiary(db);msg=m}
+ catch(err){
+  unsaved=true
+  msg=''
+  warning(err.message==='conflict'?'Outra janela alterou o diário. Preserve suas alterações em uma cópia separada antes de reabrir.':
+   'Alterações sem salvar. Guarde uma cópia em Ajustes antes de fechar.')
+ }
+ if(refresh)render()
+ else if($('#notice'))$('#notice').textContent=msg||'Alterações sem salvar'
+ return !unsaved
+}
+
 function go(i){page=i;if(!i)date=today();month=date.slice(0,7);msg='';render();scrollTo(0,0)}
 function openBox(t,h){dlg.innerHTML='<div class="line"><h2>'+t+'</h2><button class="plain" onclick="dlg.close()">Fechar</button></div>'+h;if(!dlg.open)dlg.showModal()}
 const art=`<svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="91" cy="51" r="37" fill="#f6cc8d"/><path d="M9 76Q36 34 85 66T155 72Q129 112 49 96Z" fill="#acc8ac"/><path d="M20 84Q70 89 106 63Q147 36 157 71Q123 118 20 84" fill="#6a9982"/><path d="M13 38Q22 28 31 37Q39 14 55 35Q64 30 70 40Z" fill="#fff" stroke="#e9e0cd"/>${[[40,65],[23,76],[121,50],[143,68],[63,82]].map(([x,y])=>'<g transform="translate('+x+' '+y+')"><path d="M0 0L-3 19" stroke="#365d49"/>'+Array.from({length:6},(_,i)=>'<ellipse cy="-5" rx="3" ry="5" fill="#fff8e6" transform="rotate('+60*i+')"/>').join('')+'<circle r="3.4" fill="#d98652"/></g>').join('')}</svg>`
@@ -9,7 +76,8 @@ const sleepUseLabels=['Não','Sim']
 const fields=[['pain','Cefaleia',['Sem dor','Leve','Moderada','Intensa']],['sleep','Sono',['Péssimo','Ruim','Regular','Bom','Ótimo']],['mood','Humor',['Péssimo','Ruim','Regular','Bom','Ótimo']],['energy','Disposição',['Nula','Baixa','Média','Boa','Ótima']],['irritability','Irritabilidade',['Ausente','Leve','Moderada','Intensa']]]
 // A change made while reviewing an older day is not a measurement taken that day.
 function recordMood(d,v){
- if(v===''||v===d.mood){delete d.mood;return}
+ if(v===''){delete d.mood;return}
+ if(v===d.mood)return
  d.mood=v
  if(date===today()){
   const log=d.moodLog??=[]
@@ -19,7 +87,7 @@ function recordMood(d,v){
 function moodHistory(d,editable=true){
  if(!d.moodLog?.length)return ''
  return `<details><summary>Registros de humor · ${d.moodLog.length}</summary>
- <p>Horários dos toques feitos neste dia. Podem incluir correções. Só a opção selecionada acima entra no resumo diário.</p>
+ <p>Horários dos valores registrados neste dia. Podem incluir correções. Só a opção selecionada acima entra no resumo diário.</p>
  ${d.moodLog.map(({time,value})=>`<div class="row"><span>${time}</span><b>${fields[2][2][value]}</b></div>`).join('')}
  ${editable?'<button class="plain" onclick="clearMoodLog()">Apagar histórico de horários</button>':''}</details>`
 }
@@ -65,10 +133,13 @@ function indicatorGroup(field,v){
  if(field==='pain'||field==='irritability')return Math.min(2,v)
  return Math.sign(v-2)+1
 }
+function rateCell(n,total){
+ return total?Math.round(100*n/total)+'%<br><small>'+n+'/'+total+'</small>':'—'
+}
 function patterns(days,index){
  const [field,title,labels]=compareModes[index]
  const end=days.at(-1)<today()?days.at(-1):today(),begin=later(end,-89)
- const starts=startsOf(db.days),groups=[[],[],[]]
+ const starts=startsOf(db.days),groups=[[],[],[]],possible=[0,0,0]
  const meds=new Map()
  for(const m of db.med){
   if(m.date<begin||m.date>end)continue
@@ -78,8 +149,9 @@ function patterns(days,index){
  let omitted=0
  for(let k=begin;k<=end;k=later(k,1)){
   const d=db.days[k]||{}
-  if(!meds.has(k)&&!Object.keys(d).some(key=>key!=='period'&&key!=='moodLog'))continue
   const g=field==='period'?cycleGroup(starts,k):indicatorGroup(field,d[field])
+  if(g!=null)possible[g]++
+  if(!meds.has(k)&&!Object.keys(d).some(key=>key!=='period'&&key!=='moodLog'))continue
   if(g==null){omitted++;continue}
   groups[g].push({k,d})
  }
@@ -88,21 +160,28 @@ function patterns(days,index){
  if(cycle){
   if(!starts.length)return info+'<p>Para comparar com o ciclo, registre o início da menstruação em Contexto do dia. As datas anteriores também podem ser incluídas.</p>'
   const n=starts.filter(s=>s>=begin&&s<=end).length
-  info+=`<p>Antes = 5 dias anteriores a cada início registrado. Dia 1 é o início da menstruação. O grupo vai até o dia 5. Demais = outros dias entre dois inícios conhecidos.</p><small>${n} ${n===1?'início registrado':'inícios registrados'} no período. Usamos também datas confirmadas fora dele. Os grupos são recalculados quando você registra outro início. Se faltou anotar algum, confira as datas.</small>`
+  info+=`<p>Antes = 5 dias anteriores a cada início registrado. Dia 1 é o início da menstruação. O grupo vai até o dia 5. Demais = outros dias entre dois inícios conhecidos.</p><small>${n} ${n===1?'início registrado':'inícios registrados'} no período. Ao registrar outro início, os grupos são recalculados. Confira se anotou todos. Datas fora do período também ajudam a delimitar os grupos.</small>`
  }else if(['sleep','energy','mood'].includes(field))info+='<p>¹ Os dois níveis mais baixos ficam juntos, assim como os dois mais altos.</p>'
  const total=groups.flat().length
  if(!total)return info+'<p>Ainda não há registros que possam ser agrupados nesse período.</p>'
  function row(label,fn){
   return '<tr><th scope="row">'+esc(label)+'</th>'+groups.map(g=>'<td>'+(g.length?fn(g):'—')+'</td>').join('')+'</tr>'
  }
- let rows=row('Dias com registro',g=>g.length)
+ let rows=cycle?'<tr><th scope="row">Dias com registro / possíveis</th>'+groups.map((g,i)=>'<td>'+(possible[i]?g.length+'/'+possible[i]:'—')+'</td>').join('')+'</tr>':row('Dias com registro',g=>g.length)
+ if(cycle)rows+=row('Inícios com dados', (g)=>{
+  const anchors=g.map(({k})=>{
+   const {lastStart,next}=cycleAt(starts,k)
+   return cycleGroup(starts,k)===0?next:lastStart
+  })
+  return new Set(anchors).size
+ })
  function rate(key,label,test){
   if(key===field)return
   rows+=row(label,g=>{
    const a=g.filter(({d})=>d[key]!=null)
    if(!a.length)return '—'
    const n=a.filter(({d})=>test(d[key])).length
-   return Math.round(100*n/a.length)+'%<br><small>'+n+'/'+a.length+'</small>'
+   return rateCell(n,a.length)
   })
  }
  rate('irritability','Irritabilidade moderada ou intensa',v=>v>=2)
@@ -120,9 +199,9 @@ function patterns(days,index){
  rate('pain','Cefaleia',v=>v>0)
  rate('hyp','Uso de hipnótico',v=>v===1)
  const names=new Set(groups.flat().flatMap(({k})=>Array.from(meds.get(k)||[])))
- for(const name of names)rows+=row(name+' · dias com tomada anotada',g=>g.filter(({k})=>meds.get(k)?.has(name)).length)
+ for(const name of names)rows+=row(name+' · dias com tomada anotada',g=>rateCell(g.filter(({k})=>meds.get(k)?.has(name)).length,g.length))
  return info+`<table><thead><tr><th>${title}</th>${labels.map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table>
- <p>As frações mostram os dias com a característica entre os dias avaliados. O traço indica falta de dados. Para medicamentos, contamos dias com tomada registrada, mesmo se houve várias doses. Zero não confirma ausência de uso.</p>
+ <p>Cada sintoma usa apenas dias com resposta. Para cada medicamento, a fração mostra dias com tomada anotada entre os dias com registro no grupo. Várias doses no mesmo dia contam uma vez. Zero não confirma ausência de uso. O traço indica falta de dados.</p>
  <small>${omitted?pluralDays(omitted)+' sem informação suficiente para agrupar. ':''}O sono corresponde à noite anterior. Para o humor, vale a avaliação final do dia. Poucos registros podem distorcer os percentuais. Uma diferença não demonstra causa.</small>`
 }
 function patternsPanel(days){
@@ -166,7 +245,17 @@ function showDaySummary(k){
  (d.period?'<p>Início da menstruação</p>':'')+meds.map(m=>'<p>'+esc(m.time)+' · '+esc(m.name||'A completar')+' '+esc(m.dose)+'</p>').join('')+moodHistory(d,false))
 }
 
-function set(k,v){let d=db.days[date]??={};if(k==='mood')recordMood(d,v);else if(d[k]===v||v==='')delete d[k];else d[k]=v;if(!d.pain)delete d.mig;if(!Object.keys(d).length)delete db.days[date];save()}
+function set(k,v,refresh=true){
+ const d=db.days[date]??={}
+ if(k==='mood'){
+  if(d.mood===v)return
+  recordMood(d,v)
+ }else if(d[k]===v||v==='')delete d[k]
+ else d[k]=v
+ if(!d.pain)delete d.mig
+ if(!Object.keys(d).length)delete db.days[date]
+ save('Salvo neste aparelho',refresh)
+}
 // Calendar arithmetic works with civil dates. UTC is used only for counting days,
 // never to decide what "today" means on the phone.
 const factors = [
@@ -196,8 +285,16 @@ function cycleAt(starts,k){
  const lastStart=starts.filter(d=>d<=k).at(-1)
  const next=starts.find(d=>d>k)
  if(!lastStart)return {next}
- const first=later(lastStart,28),last=later(lastStart,30)
- return {lastStart,next,number:between(lastStart,k)+1,first,last}
+ return {lastStart,next,number:between(lastStart,k)+1}
+}
+// This estimate is for the day card only. Comparisons never use predicted dates.
+function cycleEstimate(starts){
+ const recent=starts.slice(-7)
+ const intervals=recent.slice(1).map((d,i)=>between(recent[i],d)).sort((a,b)=>a-b)
+ const count=intervals.length,base=recent.at(-1)
+ if(count<2)return {first:later(base,28),last:later(base,30),count}
+ const median=(intervals[Math.floor((count-1)/2)]+intervals[Math.floor(count/2)])/2
+ return {first:later(base,intervals[0]),last:later(base,intervals.at(-1)),count,center:later(base,Math.round(median))}
 }
 function validFactors(values){
  return Array.isArray(values) && values.length>0 &&
@@ -221,12 +318,19 @@ function cycleCard(){
   const startText='Início em '+fullDate(c.lastStart)
   if(c.next){
    line='<b>'+startText+'</b><br>Próximo início registrado em '+fullDate(c.next)+'.'
-  }else if(date>c.last){
-   line='<b>Último início em '+fullDate(c.lastStart)+'</b><br>A janela estimada já passou. Registre o próximo início quando souber a data.'
   }else{
-   const yr=c.first.slice(0,4)!==c.last.slice(0,4)||c.last.slice(0,4)!==date.slice(0,4)
-   const format=yr?fullDate:shortDate
-   line='<b>'+startText+' · Dia '+c.number+' do ciclo</b><br>Próximo início estimado de '+format(c.first)+' a '+format(c.last)+' (ciclo de 28 a 30 dias).'
+   const prediction=cycleEstimate(starts)
+   const {first,last,center,count}=prediction
+   const format=first.slice(0,4)!==last.slice(0,4)||last.slice(0,4)!==date.slice(0,4)?fullDate:shortDate
+   if(date>last){
+    line='<b>Último início em '+fullDate(c.lastStart)+'</b><br>A janela estimada já passou. Confira se falta registrar algum início.'
+   }else{
+    line='<b>'+startText+' · Dia '+c.number+' do ciclo</b><br>'
+    if(!center)line+='Estimativa padrão de '+format(first)+' a '+format(last)+' (28 a 30 dias).'
+    else line+='Próximo início estimado perto de '+format(center)+' pela mediana dos últimos '+count+' intervalos.'+
+     (first!==last?' Faixa pelas datas anotadas · '+format(first)+' a '+format(last)+'.':'')+
+     '<br><small>Se faltou anotar um início, a estimativa pode mudar.</small>'
+   }
   }
  }else line='Registre o primeiro dia da menstruação, mesmo que tenha sido há alguns dias.'
  return `<div class="cycle"><h3>Ciclo menstrual</h3><p>${line}</p>
@@ -305,13 +409,10 @@ function contextSummary(days,keys){
  return {logged:logged.length,groups}
 }
 function painRelation(starts,k){
- const {lastStart,next}=cycleAt(starts,k)
- if(lastStart===k)return 'No dia do início registrado'
- if(next){
-  const n=between(k,next)
-  return (lastStart?pluralDays(between(lastStart,k))+' após o início de '+fullDate(lastStart)+' · ':'')+pluralDays(n)+' antes do início de '+fullDate(next)
- }
- return lastStart?pluralDays(between(lastStart,k))+' após o início de '+fullDate(lastStart):''
+ const {lastStart,next,number}=cycleAt(starts,k)
+ if(number===1)return 'Dia 1 · início registrado'
+ if(!next)return lastStart?'Dia '+number+' desde o início de '+fullDate(lastStart):''
+ return (lastStart?'Dia '+number+' do ciclo · ':'')+pluralDays(between(k,next))+' antes de '+fullDate(next)
 }
 // Count each exposure date once per row. Follow-up uses calendar dates,
 // including the next month, and never substitutes zero for a missing rating.
@@ -337,7 +438,7 @@ function energyPanel(keys){
  <table><thead><tr><th>Fator marcado</th><th>No dia</th><th>1 dia depois</th><th>2 dias depois</th></tr></thead>
  <tbody>${groups.map(({label,counts})=>`<tr><th scope="row">${label}</th>${counts.map(v=>`<td>${v.total?v.low+'/'+v.total:'—'}</td>`).join('')}</tr>`).join('')}</tbody></table>
  <p>2/5 significa disposição baixa ou nula em 2 de 5 dias avaliados. O traço indica que faltam avaliações.</p>
- <small>O Brisa acompanha cada data marcada neste mês, mesmo quando os dias seguintes caem no próximo mês. Os fatores podem coincidir e não indicam causa.</small></section>`
+ <small>O Brisa acompanha cada data marcada neste mês, mesmo quando os dias seguintes caem no próximo mês. Se um fator se repetir, o mesmo dia pode aparecer em colunas diferentes. Os fatores podem coincidir e não indicam causa.</small></section>`
 }
 function contextReport(keys){
  const {logged,groups}=contextSummary(db.days,keys)
@@ -367,11 +468,25 @@ const appetiteMetrics=[
  ['Cefaleia',d=>d.pain>0,'pain'],
  ['Irritabilidade moderada ou intensa',d=>d.irritability>=2,'irritability'],
  ['Uso de hipnótico',d=>d.hyp===1,'hyp'],
- ['Dia médio do ciclo',(_,k,starts)=>cycleAt(starts,k).number,n=>String(n)],
+ ['Ciclo menstrual',null,'period'],
  ...factors.map(([id,name])=>[name,d=>d.context.includes(id),'context'])
 ]
+function appetiteByCycle(keys,starts){
+ const groups=[[],[],[]]
+ let skipped=0
+ for(const k of keys){
+  const group=cycleGroup(starts,k)
+  if(group==null)skipped++
+  else groups[group].push(db.days[k].appetite)
+ }
+ return `<table aria-label="Apetite por período do ciclo"><caption class="print-only">Apetite por período do ciclo</caption>
+ <thead><tr><th>Apetite</th><th>Antes</th><th>Dias 1–5</th><th>Demais</th></tr></thead>
+ <tbody>${['Abaixo','Habitual','Acima'].map((name,i)=>`<tr><th>${name}</th>${groups.map(g=>'<td>'+rateCell(g.filter(v=>Math.sign(v)===i-1).length,g.length)+'</td>').join('')}</tr>`).join('')}</tbody></table>
+ <p>Dos dias deste mês com avaliação de apetite, quantos ficaram abaixo, no habitual ou acima em cada período? Antes inclui os 5 dias anteriores ao início registrado. Demais inclui apenas dias entre dois inícios conhecidos. ${skipped?pluralDays(skipped)+' sem datas suficientes para classificar.':''}</p>`
+}
 function appetiteTable(keys,index){
  const [label,read,field]=appetiteMetrics[index],numeric=typeof field==='function',starts=startsOf(db.days)
+ if(field==='period')return appetiteByCycle(keys,starts)
  function cell(group,offset){
   const values=[]
   for(const k of group){
@@ -427,18 +542,72 @@ function appetiteReport(days){
 function day(){
 let d=db.days[date]||{},now=date===today()
 return `<div class="hero"><div><small>${fmt(date,{weekday:'long',day:'numeric',month:'long'})}</small><h1>${now?'Como você está?':'Seu registro'}</h1></div>${art}</div>
-<button class="primary" onclick="quick()">${icon(8)}　Tomei um medicamento</button>
-<div id="notice" aria-live="polite">${msg||'Toque nas opções · salvamento automático'}</div>${db.med.map((a,i)=>a.date===date?'<button class="row wide" onclick="edit('+i+')">'+a.time+' · '+esc(a.name||'Completar registro')+' '+esc(a.dose)+'<span>›</span></button>':'').join('')}
-${fields.map(([k,t,labels],i)=>`<section><b><span class="dot" style="background:${['#fae2d6','#e8e4f6','#f8e9c2','#dfede0','#f5e0da'][i]};color:#445c52">${i===4?'☼':icon(i+4)}</span>${t}</b>${i===1?'<small> · última noite</small>':''}<div class="options">${labels.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>${i===1?`<label class="line" style="margin-bottom:0">Tempo dormido<input aria-label="Tempo dormido em horas e minutos" style="width:115px" placeholder="7h 30" value="${d.minutes==null?'':duration(d.minutes)}" onchange="hours(this)"></label><div style="margin-top:14px"><small>Usou hipnótico para dormir na última noite?</small><div class="options">${sleepUseLabels.map((l,j)=>`<button aria-pressed="${d.hyp===j}" onclick="set('hyp',${j})">${l}</button>`).join('')}<button aria-pressed="${d.hyp==null}" onclick="set('hyp','')">Não informar</button></div><small>Vale tanto antes quanto depois da meia-noite.</small></div>`:i===0&&d.pain?'<label><input type="checkbox" '+(d.mig?'checked':'')+' onchange="set(\'mig\',true)"> Foi enxaqueca</label>':''}${i===2?moodHistory(d):''}</section>`).join('')}
+<button class="primary" onclick="quick()">${icon(8)}　${now?'Tomei um medicamento':'Registrar tomada em '+shortDate(date)}</button>
+<div id="notice" aria-live="polite">${msg||'Toque nas opções · salvamento automático'}</div>${db.med.map((a,i)=>a.date===date?'<button class="row wide" onclick="edit('+i+')">'+esc(a.time)+' · '+esc(a.name||'Completar registro')+' '+esc(a.dose)+'<span>›</span></button>':'').join('')}
+${fields.map(([k,t,labels],i)=>`<section><b><span class="dot" style="background:${['#fae2d6','#e8e4f6','#f8e9c2','#dfede0','#f5e0da'][i]};color:#445c52">${i===4?'☼':icon(i+4)}</span>${t}</b>${k==='mood'&&d.mood!=null?`<button class="plain clear-mood" aria-label="Limpar avaliação de humor do dia" onclick="set('mood','')">Limpar</button>`:''}${i===1?'<small> · última noite</small>':''}<div class="options">${labels.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>${i===1?`<label class="line" style="margin-bottom:0">Tempo dormido<input aria-label="Tempo dormido em horas e minutos" style="width:115px" placeholder="7h 30" value="${d.minutes==null?'':duration(d.minutes)}" onchange="hours(this)"></label><div style="margin-top:14px"><small>Usou hipnótico para dormir na última noite?</small><div class="options">${sleepUseLabels.map((l,j)=>`<button aria-pressed="${d.hyp===j}" onclick="set('hyp',${j})">${l}</button>`).join('')}<button aria-pressed="${d.hyp==null}" onclick="set('hyp','')">Não informar</button></div><small>Vale tanto antes quanto depois da meia-noite.</small></div>`:i===0&&d.pain?'<label><input type="checkbox" '+(d.mig?'checked':'')+' onchange="set(\'mig\',true)"> Foi enxaqueca</label>':''}${i===2?moodHistory(d):''}</section>`).join('')}
 ${appetiteCard(d)}
 ${contextCard(d)}
 <button class="wide" onclick="go(1)">Consultar outro dia</button>${raw&&Date.now()-(db.savedCopy||db.first||Date.now())>604800000?'<p>Que tal guardar uma cópia? <button onclick="go(3)">Backup</button></p>':''}`}
 function duration(n){return Math.floor(n/60)+'h '+pad(n%60)}
-function hours(el){let v=el.value.trim();if(!v)return set('minutes','');let a=v.match(/^(\d{1,2})(?:[h:]\s*(\d{0,2}))?$/i);if(!a||+a[1]>24||+a[2]>=60||(+a[1]===24&&+a[2])){alert('Use, por exemplo, 7h30 ou 7:30.');render();return}let n=60*a[1]+Number(a[2]||0);if(db.days[date]?.minutes!==n)set('minutes',n)}
-function quick(){openBox('O que você tomou?',db.fav.map((a,i)=>`<button class="wide" onclick="add(${i})">${esc(a.name)} · ${esc(a.dose)}</button>`).join('')+'<button class="primary" onclick="add(-1)">Só registrar o horário</button><button class="wide" onclick="edit(-1)">Informar medicamento e dose</button><p>Você pode tocar no registro para completar ou corrigir depois.</p>')}
-function add(i){let a={...(db.fav[i]||{name:'',dose:'',tags:[]}),date,time:clock()};if(db.med.some(b=>b.date===date&&b.name===a.name&&b.time===a.time)&&!confirm('Já existe um registro neste minuto. Registrar outra tomada?'))return;db.med.push(a);dlg.close();save('Horário salvo · toque abaixo para editar')}
-function edit(i,f=false){let list=f?db.fav:db.med,a=list[i]||{date,time:clock(),tags:[]}
-openBox(f?'Favorito':'Medicamento',`<form><label>Nome<input name="drug" maxlength="80" required value="${esc(a.name)}"></label><label>Dose<input name="dose" placeholder="Quantidade e unidade" maxlength="40" value="${esc(a.dose)}"></label>${cats.map((t,j)=>`<label><input type="checkbox" name="tag" value="${j}" ${a.tags.includes(j)?'checked':''}> ${t}</label>`).join('')}${f?'':`<label>Data<input type="date" name="date" max="${today()}" required value="${a.date}"></label><label>Horário<input type="time" name="time" required value="${a.time}"></label><label>Motivo ou resposta<input name="note" maxlength="200" value="${esc(a.note)}"></label><label><input type="checkbox" name="fav" ${i<0?'checked':''}> Adicionar aos favoritos</label>`}<button class="primary">Salvar</button></form>${i>=0?'<button id="del">Excluir</button>':''}`)
+function parseMinutes(input){
+ const value=input.trim().toLowerCase()
+ const decimal=value.match(/^(\d{1,2})[.,](\d{1,2})$/)
+ if(decimal){
+  const hours=Number(decimal[1]+'.'+decimal[2])
+  return hours<=24?Math.round(hours*60):null
+ }
+ const match=value.match(/^(\d{1,2})(?:\s*[h:]\s*(\d{0,2}))?$/)||value.match(/^(\d{1,2})(\d{2})$/)
+ if(!match)return null
+ const h=Number(match[1]),m=Number(match[2]||0)
+ return m<60&&h*60+m<=1440?h*60+m:null
+}
+function hours(el){
+ // Change events occur before a tap on the next control. Keep it in the DOM.
+ const old=db.days[date]?.minutes, input=el.value.trim()
+ const n=input?parseMinutes(input):''
+ if(n===null){
+  el.value=old==null?'':duration(old)
+  alert('Use 7h30, 7:30, 730 ou 7,5. Com vírgula ou ponto, o valor é em horas decimais.')
+  return
+ }
+ el.value=n===''?'':duration(n)
+ if(n!==(old??''))set('minutes',n,false)
+}
+function quick(){
+ const past=date!==today()
+ const input=past?`<label>Horário da tomada em ${fullDate(date)}<input type="time" id="pastTime" required></label><p id="timeError" role="alert"></p>`:''
+ openBox(past?'Registrar tomada':'O que você tomou?',input+
+  db.fav.map((a,i)=>`<button class="wide" onclick="add(${i})">${esc(a.name)} · ${esc(a.dose)}</button>`).join('')+
+  '<button class="primary" onclick="add(-1)">Só registrar o horário</button><button class="wide" onclick="edit(-1)">Informar medicamento e dose</button><p>Você pode tocar no registro para completar ou corrigir depois.</p>')
+}
+function add(i){
+ let time
+ if(date!==today()){
+  const input=$('#pastTime')
+  if(!input)return quick()
+  if(!validTime(input.value)){
+   $('#timeError').textContent='Informe o horário antes de registrar a tomada.'
+   input.focus()
+   return
+  }
+  time=input.value
+ }else time=clock()
+ const a={...(db.fav[i]||{name:'',dose:'',tags:[]}),date,time}
+ if(db.med.some(b=>b.date===date&&b.name===a.name&&b.time===a.time)&&!confirm('Já existe um registro neste minuto. Registrar outra tomada?'))return
+ db.med.push(a)
+ dlg.close()
+ save('Horário salvo · toque abaixo para editar')
+}
+function validTime(t){return typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)}
+
+function edit(i,f=false){
+ const list=f?db.fav:db.med
+ const a=list[i]||{date,time:date===today()?clock():($('#pastTime')?.value||''),tags:[]}
+openBox(f?'Favorito':'Medicamento',`<form><label>Nome<input name="drug" maxlength="80" required value="${esc(a.name)}"></label><label>Dose<input name="dose" placeholder="Quantidade e unidade" maxlength="40" value="${esc(a.dose)}"></label>${cats.map((t,j)=>`<label><input type="checkbox" name="tag" value="${j}" ${a.tags.includes(j)?'checked':''}> ${t}</label>`).join('')}${f?'':`<label>Data<input type="date" name="date" max="${today()}" required value="${esc(a.date)}"></label><label>Horário<input type="time" name="time" required value="${esc(a.time)}"></label><label>Motivo ou resposta<input name="note" maxlength="200" value="${esc(a.note)}"></label><label><input type="checkbox" name="fav" ${i<0?'checked':''}> Adicionar aos favoritos</label>`}<button class="primary">Salvar</button></form>${i>=0?'<button id="del">Excluir</button>':''}`)
+if(!f&&i<0){
+ const when=$('input[name=time]'),dayField=$('input[name=date]')
+ dayField.onchange=()=>{when.value=dayField.value===today()?clock():''}
+}
 if(i>=0)$('#del').onclick=()=>{if(confirm('Excluir este item?')){list.splice(i,1);dlg.close();save()}}
 $('form').onsubmit=e=>{e.preventDefault();let data=new FormData(e.target),b={name:data.get('drug').trim(),dose:data.get('dose').trim(),tags:data.getAll('tag').map(Number)};if(!b.name)return alert('Informe o nome.');if(!b.tags.length)b.tags=[3];if(data.has('fav')&&!db.fav.some(x=>x.name===b.name&&x.dose===b.dose))db.fav.push({...b});if(!f){for(let k of ['date','time','note'])b[k]=data.get(k);date=b.date}list[i<0?list.length:i]=b;dlg.close();save()}}
 
@@ -463,7 +632,11 @@ function comparisonPanel(rows){
 function reportPDF(root,period){
  const pages=[],ink='0.13 0.27 0.24',muted='0.29 0.38 0.36',green='0.15 0.39 0.32'
  let stream='',y=0
+ const generated=fullDate(today())+' '+clock()
  const clean=s=>String(s).replace(/\s+/g,' ').trim().replace(/[−–—]/g,'-').replace(/●/g,'•')
+  .replace(/μ/g,'µ').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/±/g,'+/-')
+  .replace(/→/g,'->').replace(/α/g,'alfa').replace(/β/g,'beta').replace(/γ/g,'gama')
+  .replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/₂/g,'2').replace(/²/g,'^2').replace(/³/g,'^3')
  const hex=s=>Array.from(clean(s),c=>(c==='•'?149:c.charCodeAt(0)<=255?c.charCodeAt(0):63).toString(16).padStart(2,'0')).join('')
  function text(s,x,top,size=10,bold=false,color=ink){
   stream+=`BT /F${bold?2:1} ${size} Tf ${color} rg ${x} ${842-top} Td <${hex(s)}> Tj ET\n`
@@ -478,7 +651,7 @@ function reportPDF(root,period){
   text('Relatório mensal  /  '+period,133,47,12,true)
   line(42,63,553,63,green)
   line(42,792,553,792)
-  text('Brisa   /   '+period,42,810,9,false,muted)
+  text('Brisa '+RELEASE+'   /   '+period+'   /   Gerado em '+generated,42,810,9,false,muted)
   text('Pág. '+(pages.length+1),505,810,9)
   y=85
  }
@@ -506,9 +679,9 @@ function reportPDF(root,period){
   y+=5
  }
  function row(cells,head=false,cycle=false){
-  const widths=cells.length===4?[197,104,104,106]:cells.length===3?[259,126,126]:cycle?[85,426]:[389,122]
+  const widths=cells.length===7?[48,74,94,97,66,73,59]:cells.length===4?[197,104,104,106]:cells.length===3?[259,126,126]:cycle?[85,426]:[389,122]
   const cols=cells.map((v,i)=>wrap(v,widths[i]-12,10))
-  const h=Math.max(...cols.map(c=>c.length))*13+7
+  const h=Math.max(...cols.map(c=>c.length))*13+(cells.length===7?4:7)
   room(h)
   if(head)stream+='0.91 0.95 0.93 rg 42 '+(842-y-h+13)+' 511 '+h+' re f\n'
   let x=46
@@ -529,8 +702,8 @@ function reportPDF(root,period){
    const a=k=>e.getAttribute(k)
    if(e.localName==='line')line(X(a('x1')),Y(a('y1')),X(a('x2')),Y(a('y2')),color,1.7)
    else{
-    const r=Number(a('r'))
-    stream+=`${color} rg ${X(a('cx'))-r} ${842-Y(a('cy'))-r} ${2*r} ${2*r} re f\n`
+    const r=Number(a('r')),cx=X(a('cx')),cy=842-Y(a('cy')),b=r*0.55228475
+    stream+=`${color} rg ${cx+r} ${cy} m ${cx+r} ${cy+b} ${cx+b} ${cy+r} ${cx} ${cy+r} c ${cx-b} ${cy+r} ${cx-r} ${cy+b} ${cx-r} ${cy} c ${cx-r} ${cy-b} ${cx-b} ${cy-r} ${cx} ${cy-r} c ${cx+b} ${cy-r} ${cx+r} ${cy-b} ${cx+r} ${cy} c f\n`
    }
   }
   y+=249
@@ -545,6 +718,10 @@ function reportPDF(root,period){
   const tag=e.localName,has=c=>e.classList.contains(c)
   if(['button','label','details','br','select'].includes(tag)||has('bar'))return
   if(tag==='section'){
+   if(has('daily-report')){
+    if(e.hidden)return
+    if(y>85)start()
+   }
    room(e.querySelectorAll('.compare').length?310:has('appetite')?405:has('follow')?Math.min(670,150+e.querySelectorAll('tr').length*24):Math.min(265,80+e.querySelectorAll('.line,.row').length*20))
    y+=8
    for(const child of e.childNodes)visit(child)
@@ -605,15 +782,35 @@ function exportReport(){
  }catch(err){openBox('PDF indisponível','<p>Não foi possível gerar o arquivo. Você ainda pode usar Imprimir.</p>')}
 }
 
+function dailyReport(days,used){
+ if(!used.length)return ''
+ const cols=['mood','energy','irritability','appetite','pain','sleep']
+ return `<label class="include-grid"><input type="checkbox" onchange="document.getElementById('dailyReport').hidden=!this.checked"> Incluir tabela diária no PDF e na impressão</label>
+ <section id="dailyReport" class="daily-report follow" hidden><h2>Dia a dia</h2>
+ <p>Humor, disposição e qualidade do sono vão de 0 a 4, do menor ao maior nível. Irritabilidade e dor vão de 0 a 3. Apetite vai de −2 a +2, com 0 no habitual. O traço indica ausência de resposta. * Início da menstruação.</p>
+ <table><thead><tr><th>Dia</th><th>Humor</th><th>Disposição</th><th>Irritabilidade</th><th>Apetite</th><th>Dor</th><th>Sono</th></tr></thead>
+ <tbody>${days.map(k=>{
+  const d=db.days[k]||{}
+  return '<tr><th>'+k.slice(-2)+(d.period?'*':'')+'</th>'+cols.map(c=>'<td>'+(d[c]==null?'—':c==='appetite'?level(d[c]):d[c])+'</td>').join('')+'</tr>'
+ }).join('')}</tbody></table></section>`
+}
 function overview(){
-let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório mensal'}</h1><div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro</p>`
-if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${a.time}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
+let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório mensal'}</h1><div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro no mês, incluindo datas do ciclo e horários de humor</p>`
+if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${esc(a.time)}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
 let vals=k=>rows.map(r=>r[k]).filter(x=>x!=null),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
-return title+`${together(days)}${patternsPanel(days)}<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p><button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
+return title+`${together(days)}${patternsPanel(days)}<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p>${dailyReport(days,used)}<button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
 function bar(l,v,j){let n=v.filter(x=>x===j).length;return '<div class="line"><small>'+l+'</small>'+n+'</div><div class="bar"><div style="width:'+100*n/(v.length||1)+'%"></div></div>'}
-function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Restaurar ou verificar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section><section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. Apenas o arquivo de backup é criptografado pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small>${offline}</small><p>Brisa · versão 4</p></section>`}
+function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Para apagar o humor do dia, use Limpar. Tocar no mesmo humor mantém a resposta e os horários. Nas outras escalas, toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section>${rescuePanel()}<section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. As cópias com senha e o original protegido são criptografados pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small id="offlineState">${offline}</small><p>Brisa · versão ${RELEASE}</p></section>`}
 let offline='Modo offline ainda não confirmado.'
 function render(){
+ const settingsButton=$('header button')
+ if(settingsButton)settingsButton.hidden=!!loadIssue
+ if(loadIssue){
+  $('main').innerHTML=recoveryScreen()
+  $('nav').hidden=true
+  return
+ }
+ $('nav').hidden=false
  const previous=$('#context')
  const keepOpen=previous?.open && previous.dataset.day===date && page===0
  const activeFactor=document.activeElement?.dataset?.factor
@@ -626,46 +823,225 @@ function render(){
 const enc=new TextEncoder(),rnd=n=>crypto.getRandomValues(new Uint8Array(n))
 async function crypt(password,salt,iv,data,mode){let k=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']),aes=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},k,{name:'AES-GCM',length:256},false,[mode]);return crypto.subtle[mode]({name:'AES-GCM',iv},aes,data)}
 function validBackup(obj){
- if(!obj||typeof obj!=='object'||!obj.days||typeof obj.days!=='object'||Array.isArray(obj.days)||!Array.isArray(obj.med)||!Array.isArray(obj.fav))return false
+ if(!obj||typeof obj!=='object'||Array.isArray(obj)||!obj.days||typeof obj.days!=='object'||Array.isArray(obj.days)||!Array.isArray(obj.med)||!Array.isArray(obj.fav))return false
  const validDate=realDate
  const medOk=a=>a&&typeof a.name==='string'&&typeof a.dose==='string'&&Array.isArray(a.tags)&&a.tags.every(t=>Number.isInteger(t)&&t>=0&&t<cats.length)
- return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> k==='moodLog'?Array.isArray(v)&&v.length>0&&v.every(a=>a&&typeof a.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)&&Number.isInteger(a.value)&&a.value>=0&&a.value<=4):k==='appetite'?validAppetite(v):k==='period'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1:fields.some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)&&(!('note'in a)||typeof a.note==='string'))
+ return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> k==='moodLog'?Array.isArray(v)&&v.length>0&&v.every(a=>a&&validTime(a.time)&&Number.isInteger(a.value)&&a.value>=0&&a.value<=4):k==='appetite'?validAppetite(v):k==='period'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1:fields.some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&validTime(a.time)&&(!('note'in a)||typeof a.note==='string'))
 }
-function backup(read){
- openBox(read?'Verificar ou restaurar':'Criar cópia',`<p>${read?'Escolha o arquivo .enc que salvou em Arquivos. Verificar não substitui seus registros.':'A cópia será criptografada antes de sair do aparelho. Guarde a senha em um local seguro.'}</p><form>${read?'<label>Arquivo de backup<input aria-label="Arquivo de backup" type="file" accept=".enc,application/octet-stream" required></label>':''}<label>Senha de pelo menos 10 caracteres<input type="password" minlength="10" required autocomplete="off"></label>${read?'':'<label>Repita a senha<input type="password" minlength="10" required autocomplete="off"></label>'}<button class="primary">${read?'Verificar arquivo':'Preparar cópia'}</button></form><div id="status" aria-live="polite"></div>`)
+// Keep the original file format. Format metadata lives inside the encrypted
+// data, so archives created before version 5 still use the same reader.
+const fileLimit=20*1024*1024
+function counts(obj){
+ const days=new Set([...Object.keys(obj.days),...obj.med.map(a=>a.date)]).size
+ return pluralDays(days)+' com registro · '+obj.med.length+(obj.med.length===1?' tomada':' tomadas')+' · '+obj.fav.length+(obj.fav.length===1?' favorito':' favoritos')
+}
+function hasHistory(obj){return Object.keys(obj.days).length>0||obj.med.length>0}
+function hasContent(obj){return hasHistory(obj)||obj.fav.length>0}
+function fileStamp(){return today()+'-'+clock().replace(':','')+'-'+Date.now().toString().slice(-5)}
+async function makeCopy(payload,password,original=false){
+ const data=enc.encode(JSON.stringify(payload))
+ if(data.length+44>fileLimit)throw Error('size')
+ const salt=rnd(16),iv=rnd(12),buf=await crypt(password,salt,iv,data,'encrypt')
+ const name=(original?'Brisa-Original-':'Brisa-')+fileStamp()+'.enc'
+ return new File([salt,iv,buf],name,{type:'application/octet-stream'})
+}
+function originalData(){return {kind:'brisa-original',brisaFormat:FORMAT,original:raw}}
+async function readCopy(file,password){
+ if(!file||file.size<44)throw Error('file')
+ if(file.size>fileLimit)throw Error('size')
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ let data
+ try{data=await crypt(password,bytes.slice(0,16),bytes.slice(16,28),bytes.slice(28),'decrypt')}
+ catch{throw Error('password')}
+ let obj
+ try{obj=JSON.parse(new TextDecoder().decode(data))}catch{throw Error('file')}
+ if(obj?.kind==='brisa-original'&&obj.brisaFormat===FORMAT&&typeof obj.original==='string')return obj
+ if(!compatible(obj))throw Error('invalid')
+ return obj
+}
+const fileErrors={
+ file:'Arquivo incompleto ou em formato diferente de uma cópia do Brisa.',
+ size:'O limite de tamanho é 20 MB. Mantenha o arquivo original.',
+ password:'Senha incorreta ou arquivo danificado. Confira a senha e tente outra cópia se necessário.',
+ invalid:'Este Brisa não reconhece todos os dados. Preserve o arquivo e confira se o aplicativo está atualizado.',
+ conflict:'O diário foi alterado em outra janela. Nenhum registro foi substituído por esta tentativa.',
+ readback:'Não consegui confirmar a gravação. Preserve os arquivos e confira o diário ao reabrir.',
+ unavailable:'O armazenamento está indisponível. Tente abrir de novo pelo mesmo ícone.',
+ rescue:'Não foi possível guardar o original no aparelho. Use “Guardar original com senha” e depois verifique esse arquivo antes de restaurar.',
+ empty:'O diário está vazio. Nenhuma cópia foi criada.',
+ newer:'O diário mudou enquanto a cópia era preparada. Abra a opção de backup novamente.'
+}
+function explainFailure(err,fallback){return Object.hasOwn(fileErrors,err.message)?fileErrors[err.message]:fallback}
+// On a damaged installation, keep the encrypted original outside the diary.
+// If local storage is full, an independently saved and verified original
+// is an alternative. Never overwrite a previous recovery file.
+function rescuePanel(){
+ try{
+  if(!localStorage.getItem(rescueKey))return ''
+ }catch{return ''}
+ return `<section><h2>Original protegido</h2><p>Há um arquivo anterior à recuperação neste aparelho. Use a senha da cópia que restaurou. Ele serve para recuperar dados e não substitui seu backup normal.</p>
+ <button class="wide" onclick="downloadOriginal()">Baixar original protegido</button>
+ <button class="plain wide" onclick="removeOriginal()">Remover original deste aparelho</button></section>`
+}
+function downloadOriginal(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(rescueKey))
+  const bytes=Uint8Array.from(atob(stored.content),v=>v.charCodeAt(0))
+  const file=new File([bytes],'Brisa-Original-'+fileStamp()+'.enc',{type:'application/octet-stream'})
+  openBox('Original protegido','<div id="status"></div>')
+  showCopy(file,$('#status'),true)
+ }catch{alert('Não consegui abrir o original protegido. Mantenha os dados deste aparelho.')}
+}
+function removeOriginal(){
+ if(!confirm('Remover do aparelho a cópia de recuperação do original? Faça isso somente se já guardou o arquivo. O diário atual será mantido.'))return
+ try{localStorage.removeItem(rescueKey);render()}catch{alert('Não foi possível remover o arquivo.')}
+}
+async function protectedOriginal(password){
+ const file=await makeCopy(originalData(),password,true)
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ let binary=''
+ for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
+ return JSON.stringify({content:btoa(binary)})
+}
+function retainOriginal(copy){
+ if(!loadIssue||originalVerified)return
+ try{
+  if(copy&&localStorage.getItem(rescueKey)===copy)return
+  if(!copy||localStorage.getItem(rescueKey)!==null)throw Error()
+  localStorage.setItem(rescueKey,copy)
+  if(localStorage.getItem(rescueKey)!==copy)throw Error()
+ }catch{throw Error('rescue')}
+}
+function showCopy(file,s,original,description=''){
+ const url=URL.createObjectURL(file)
+ let share=false
+ try{share=!!(navigator.share&&navigator.canShare?.({files:[file]}))}catch{}
+ s.innerHTML=`<p><b>${original?'Original protegido para recuperação':'Cópia com senha pronta'}</b></p>
+ ${description?'<p>'+description+'</p>':''}<p>${esc(file.name)}</p>
+ ${share?'<button class="primary" id="shareCopy">Salvar em Arquivos ou compartilhar</button>':''}
+ <a class="download" download="${esc(file.name)}" href="${url}">${share?'Ou baixar arquivo':'Baixar arquivo'}</a>
+ <p>No iPhone, escolha “Salvar em Arquivos” e guarde a senha separadamente.</p>
+ ${original?'<p>Este arquivo guarda o conteúdo original, inclusive partes que o Brisa não conseguiu ler. Ele não é uma cópia restaurável.</p>':'<button class="wide" id="confirmCopy">Já conferi o arquivo em Arquivos</button>'}
+ <p id="fileNotice" role="status">Use “Verificar ou restaurar cópia” para conferir o arquivo e a senha.</p>`
+ if(share)$('#shareCopy').onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')$('#fileNotice').textContent='Não foi possível compartilhar. Use Baixar arquivo.'}}
+ if(!original)$('#confirmCopy').onclick=()=>{db.savedCopy=Date.now();dlg.close();save('Cópia confirmada por você')}
+ dlg.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true})
+}
+function showVerified(obj,s,retained){
+ if(obj.kind==='brisa-original'){
+  const same=!!loadIssue&&obj.original===raw
+  if(same)originalVerified=true
+  s.textContent='Arquivo de recuperação legível. '+(same?'O conteúdo confere com o original deste aparelho. ':'')+'Este arquivo não substitui o diário. Para restaurar, selecione uma cópia normal.'
+  return
+ }
+ if(!loadIssue&&!unsaved){
+  try{commitDiary({...db,verified:Date.now()});render()}catch{/* Verification is read-only if the metadata cannot be saved. */}
+ }
+ const empty=!hasContent(obj)
+ const wouldLoseHistory=!hasHistory(obj)&&(!!loadIssue||hasHistory(db))
+ const canRestore=!empty&&!wouldLoseHistory&&!unsaved
+ s.innerHTML=`<p><b>Arquivo legível e senha correta.</b></p><p>${counts(obj)}</p>
+ <p>Nenhum registro foi substituído.</p>
+ ${empty||wouldLoseHistory?'<p>Esta cópia não contém histórico. Para evitar perdas, ela não pode substituir este diário.</p>':''}
+ ${unsaved?'<p>Há alterações sem salvar. Guarde uma cópia delas antes de reabrir o diário.</p>':''}
+ <button class="primary" id="finishVerify">Concluir verificação</button>
+ ${canRestore?`<details><summary>Preciso restaurar o histórico</summary>
+ <p>${loadIssue?(originalVerified?'O original foi verificado em arquivo separado.':'Antes de substituir o conteúdo ilegível, o Brisa vai protegê-lo neste aparelho com a senha da cópia escolhida.'):'Neste aparelho · '+counts(db)+'. Guarde uma cópia atual antes de substituir o diário.'}</p>
+ <p>A restauração substitui os registros. Não junta os dois históricos.</p>
+ <button class="wide" id="restoreCopy">Substituir histórico pela cópia</button>
+ <p id="restoreError" role="alert"></p></details>`:''}`
+ $('#finishVerify').onclick=()=>dlg.close()
+ if(!canRestore)return
+ $('#restoreCopy').onclick=()=>{
+  if(!confirm('Substituir o diário por esta cópia? '+counts(obj)+'. Registros mais recentes não serão incluídos.'))return
+  try{
+   retainOriginal(retained)
+   commitDiary({...obj,verified:Date.now()},true)
+  }catch(err){
+   $('#restoreError').textContent=explainFailure(err,'A restauração não foi concluída. Confira o espaço disponível e guarde a cópia.')
+   return
+  }
+  originalVerified=false
+  dlg.close()
+  page=0;date=today();month=date.slice(0,7)
+  msg='Histórico restaurado e conferido'
+  render()
+  scrollTo(0,0)
+ }
+}
+function backup(read,original=false){
+ if(loadIssue==='unavailable'||(!read&&Boolean(loadIssue)!==original))return
+ if(!read&&!original&&!hasContent(db)){
+  openBox('Diário vazio','<p>'+fileErrors.empty+'</p><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button>')
+  return
+ }
+ const title=read?'Verificar ou restaurar':original?'Guardar original':'Criar cópia'
+ const intro=read?'Escolha o arquivo .enc. A verificação não substitui o diário.':original?'Guarde este arquivo separadamente. Ele protege o conteúdo ilegível para recuperação.':'Confira o que será incluído · '+counts(db)+'. A cópia sai do aparelho com senha.'
+ openBox(title,`<p>${intro}</p><form>
+ ${read?'<label>Arquivo de backup<input aria-label="Arquivo de backup" type="file" accept=".enc,application/octet-stream" required></label>':''}
+ <label>Senha de pelo menos 10 caracteres<input type="password" minlength="10" required autocomplete="${read?'current-password':'new-password'}"></label>
+ ${read?'':'<label>Repita a senha<input type="password" minlength="10" required autocomplete="new-password"></label>'}
+ <button class="primary">${read?'Verificar arquivo':'Preparar arquivo'}</button></form>
+ <div id="status" aria-live="polite"></div>`)
  $('form').onsubmit=async e=>{
-  e.preventDefault();const form=e.target,pw=form.querySelector('input[type=password]').value,s=$('#status'),submit=form.querySelector('button');
+  e.preventDefault()
+  const form=e.target,pw=form.querySelector('input[type=password]').value,s=$('#status'),submit=form.querySelector('button')
+  if(submit.disabled)return
   submit.disabled=true;s.textContent='Processando…'
   try{
    if(read){
-    let f=form.querySelector('input[type=file]').files[0];if(!f||f.size<44||f.size>20*1024*1024)throw Error('Arquivo inválido')
-    let b=new Uint8Array(await f.arrayBuffer()),obj=JSON.parse(new TextDecoder().decode(await crypt(pw,b.slice(0,16),b.slice(16,28),b.slice(28),'decrypt')))
-    if(!validBackup(obj))throw Error('Formato inválido')
-    // Only update the verification metadata. Current records stay untouched.
-    db.verified=Date.now()
-    save('Arquivo verificado')
-    form.hidden=true
-    s.innerHTML=`<p><b>✓ Arquivo íntegro e senha correta.</b></p><p>${Object.keys(obj.days).length} dias com avaliações · ${obj.med.length} tomadas · ${obj.fav.length} favoritos.</p><p>Nenhum registro foi substituído.</p><button class="primary" id="finishVerify">Concluir verificação</button><details><summary>Preciso restaurar o histórico</summary><p>A restauração substitui os dados deste aparelho. Antes, exporte o histórico atual se houver registros que queira manter.</p><button class="wide" id="restoreCopy">Substituir histórico pela cópia</button></details>`
-    $('#finishVerify').onclick=()=>dlg.close()
-    $('#restoreCopy').onclick=()=>{if(confirm('Substituir todos os dados deste aparelho pela cópia? Registros mais recentes serão perdidos.')){db=obj;db.verified=Date.now();dlg.close();save('Histórico restaurado')}}
+    const obj=await readCopy(form.querySelector('input[type=file]').files[0],pw)
+    let retained=null
+    if(loadIssue&&!originalVerified&&obj.kind!=='brisa-original'&&hasHistory(obj)){
+     try{retained=await protectedOriginal(pw)}catch{/* An external verified copy also works. */}
+    }
+    if(!dlg.open||s!==$('#status'))return
+    form.reset()
+    showVerified(obj,s,retained)
    }else{
     if(pw!==form.querySelectorAll('input[type=password]')[1].value){s.textContent='As senhas são diferentes.';return}
-    let salt=rnd(16),iv=rnd(12),buf=await crypt(pw,salt,iv,enc.encode(JSON.stringify(db)),'encrypt'),filename='Brisa-'+today()+'-'+clock().replace(':','')+'.enc',file=new File([salt,iv,buf],filename,{type:'application/octet-stream'}),url=URL.createObjectURL(file)
-    form.reset();form.hidden=true
-    const shareable=navigator.canShare&&navigator.canShare({files:[file]})
-    s.innerHTML=`<p><b>✓ Cópia criptografada pronta.</b></p><p>${filename}</p>${shareable?'<button class="primary" id="shareCopy">Compartilhar / Salvar em Arquivos</button>':''}<a class="download" download="${filename}" href="${url}">${shareable?'Ou baixar arquivo':'Baixar arquivo'}</a><p>No iPhone, escolha Salvar em Arquivos e uma pasta do iCloud Drive. Se apenas baixou, localize o arquivo em Downloads e mova-o para o iCloud Drive.</p><button class="wide" id="confirmCopy">Já conferi o arquivo em Arquivos</button><p>Para verificar a senha e a integridade, abra a opção Restaurar ou verificar cópia.</p>`
-    if(shareable)$('#shareCopy').onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')alert('Não foi possível compartilhar. Use Baixar arquivo.')} }
-    $('#confirmCopy').onclick=()=>{db.savedCopy=Date.now();dlg.close();save('Cópia confirmada por você')}
-    dlg.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),30000),{once:true})
+    if(!original&&(!hasContent(db)||!compatible(db)))throw Error('invalid')
+    const snapshot=JSON.stringify(db)
+    const file=await makeCopy(original?originalData():{...db,brisaFormat:FORMAT},pw,original)
+    if(!dlg.open||s!==$('#status'))return
+    if(snapshot!==JSON.stringify(db))throw Error('newer')
+    form.reset()
+    showCopy(file,s,original,original?'':counts(db))
    }
-  }catch(err){s.textContent='Não foi possível abrir ou criar a cópia. Confira o arquivo e a senha.'}
+   form.hidden=true
+  }catch(err){s.textContent=explainFailure(err,'Não foi possível processar o arquivo. Confira o acesso ao armazenamento e tente novamente.')}
   finally{submit.disabled=false}
  }
 }
 
-render()
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{offline='O aplicativo registrou o modo offline. Confirme no iPhone: feche, ative o modo avião e abra pelo ícone.';if(page===3)render()}).catch(()=>{})
+loadDiary()
 
+render()
+if('serviceWorker'in navigator){
+ const showUpdate=()=>{
+  const notice=$('#updateNotice')
+  if(notice)notice.textContent='Nova versão pronta. Quando terminar e salvar, feche todas as telas do Brisa e abra de novo.'
+ }
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+  const watch=worker=>{
+   if(!worker)return
+   const status=()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)showUpdate()}
+   worker.addEventListener('statechange',status)
+   status()
+  }
+  if(registration.waiting&&navigator.serviceWorker.controller)showUpdate()
+  watch(registration.installing)
+  registration.addEventListener('updatefound',()=>watch(registration.installing))
+  document.addEventListener('visibilitychange',()=>{
+   if(document.visibilityState==='visible'&&navigator.onLine)registration.update().catch(()=>{})
+  })
+  return navigator.serviceWorker.ready
+ }).then(()=>{
+  offline='Modo offline registrado. Para conferir, abra pelo ícone em modo avião.'
+  const status=$('#offlineState')
+  if(status)status.textContent=offline
+ }).catch(()=>{})
+}
 let last=today()
 function rollover(){if(last!==today()&&!dlg.open){if(date===last&&page===0)go(0);last=today()}}
 document.addEventListener('visibilitychange',rollover)
