@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),key='brisa1',pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date()),clock=()=>new Date().toTimeString().slice(0,5),fmt=(d,o)=>new Date(d+'T12:00').toLocaleDateString('pt-BR',o),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),cats=['Analgésico','Hipnótico','Benzodiazepínico','Outro'],paths=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 6H21V21H3ZM3 10H21M8 3V7M16 3V7','M4 20V12M12 20V4M20 20V8','M3 7H21M3 17H21M8 4V10M16 14V20','M5 18V16A9 9 0 1 1 21 12V20H11V16H5M13 6L10 10H14L11 14','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10','M13 2L4 14H11L10 22L20 9H13Z','M5 12L12 5A5 5 0 0 1 19 12L12 19A5 5 0 0 1 5 12M8 9L15 16'],icon=i=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" style="vertical-align:middle"><path d="'+paths[i]+'"/></svg>'
-const RELEASE='5.0',FORMAT=1,rescueKey='brisa1-original-protegido'
+const RELEASE='5.1',FORMAT=1,rescueKey='brisa1-original-protegido'
 let db={days:{},med:[],fav:[]},date=today(),month=date.slice(0,7),page=0,msg='',raw=null
 let loadIssue='',unsaved=false,originalVerified=false
 function compatible(obj){
@@ -69,7 +69,7 @@ function save(m='Salvo neste aparelho',refresh=true){
  return !unsaved
 }
 
-function go(i){page=i;if(!i)date=today();month=date.slice(0,7);msg='';render();scrollTo(0,0)}
+function go(i){if(i===2){trendMode=false;trendEnd='';trendData=null;trendSpan='90';trendGroup=null}page=i;if(!i)date=today();month=date.slice(0,7);msg='';render();scrollTo(0,0)}
 function openBox(t,h){dlg.innerHTML='<div class="line"><h2>'+t+'</h2><button class="plain" onclick="dlg.close()">Fechar</button></div>'+h;if(!dlg.open)dlg.showModal()}
 const art=`<svg viewBox="0 0 160 110" aria-hidden="true"><circle cx="91" cy="51" r="37" fill="#f6cc8d"/><path d="M9 76Q36 34 85 66T155 72Q129 112 49 96Z" fill="#acc8ac"/><path d="M20 84Q70 89 106 63Q147 36 157 71Q123 118 20 84" fill="#6a9982"/><path d="M13 38Q22 28 31 37Q39 14 55 35Q64 30 70 40Z" fill="#fff" stroke="#e9e0cd"/>${[[40,65],[23,76],[121,50],[143,68],[63,82]].map(([x,y])=>'<g transform="translate('+x+' '+y+')"><path d="M0 0L-3 19" stroke="#365d49"/>'+Array.from({length:6},(_,i)=>'<ellipse cy="-5" rx="3" ry="5" fill="#fff8e6" transform="rotate('+60*i+')"/>').join('')+'<circle r="3.4" fill="#d98652"/></g>').join('')}</svg>`
 const sleepUseLabels=['Não','Sim']
@@ -136,9 +136,9 @@ function indicatorGroup(field,v){
 function rateCell(n,total){
  return total?Math.round(100*n/total)+'%<br><small>'+n+'/'+total+'</small>':'—'
 }
-function patterns(days,index){
+function patterns(days,index,from=null){
  const [field,title,labels]=compareModes[index]
- const end=days.at(-1)<today()?days.at(-1):today(),begin=later(end,-89)
+ const end=days.at(-1)<today()?days.at(-1):today(),begin=from||later(end,-89)
  const starts=startsOf(db.days),groups=[[],[],[]],possible=[0,0,0]
  const meds=new Map()
  for(const m of db.med){
@@ -156,7 +156,7 @@ function patterns(days,index){
   groups[g].push({k,d})
  }
  const cycle=field==='period'
- let info=`<p>${fullDate(begin)} a ${fullDate(end)} · 90 dias</p>`
+ let info=`<p>${fullDate(begin)} a ${fullDate(end)} · ${pluralDays(between(begin,end)+1)}</p>`
  if(cycle){
   if(!starts.length)return info+'<p>Para comparar com o ciclo, registre o início da menstruação em Contexto do dia. As datas anteriores também podem ser incluídas.</p>'
   const n=starts.filter(s=>s>=begin&&s<=end).length
@@ -629,7 +629,7 @@ function comparisonPanel(rows){
  return `<section><h2>Sono e hipnóticos</h2><small>Compare a noite anterior e a disposição ao acordar ou durante o dia seguinte.</small><div class="compare"><span></span><b>Com uso</b><b>Sem uso</b><span>Noites avaliadas¹</span>${groups.map(g=>'<b>'+g.n+'</b>').join('')}<span>Sono bom ou ótimo</span>${groups.map(g=>'<b>'+fraction(g.sleep.good,g.sleep.n)+'</b>').join('')}<span>Tempo médio de sono</span>${groups.map(g=>'<b>'+(g.minutes.n?duration(g.minutes.avg)+'<small> ('+g.minutes.n+' noites)</small>':'—')+'</b>').join('')}<span>Disposição baixa ou nula no dia seguinte</span>${groups.map(g=>'<b>'+fraction(g.energy.low,g.energy.n)+'</b>').join('')}</div><p>¹ Dias com ao menos um dado de sono ou disposição e resposta explícita sobre uso de hipnótico. ${unknown} dia(s) sem essa resposta ficam fora da comparação.</p><small>Os dados descrevem associações, sem demonstrar efeito do medicamento. Cada linha usa somente os registros disponíveis.</small></section>`
 }
 // Build a local A4 document from the current report, including the selected comparison.
-function reportPDF(root,period){
+function reportPDF(root,period,trend=null){
  const pages=[],ink='0.13 0.27 0.24',muted='0.29 0.38 0.36',green='0.15 0.39 0.32'
  let stream='',y=0
  const generated=fullDate(today())+' '+clock()
@@ -648,7 +648,7 @@ function reportPDF(root,period){
   if(stream)pages.push(stream)
   stream=''
   text('Brisa',42,48,21,true,green)
-  text('Relatório mensal  /  '+period,133,47,12,true)
+  text((trend?'Evolução  /  ':'Relatório mensal  /  ')+period,133,47,12,true)
   line(42,63,553,63,green)
   line(42,792,553,792)
   text('Brisa '+RELEASE+'   /   '+period+'   /   Gerado em '+generated,42,810,9,false,muted)
@@ -751,6 +751,35 @@ function reportPDF(root,period){
    paragraph(e.lastChild.textContent)
   }else paragraph(value(e),tag==='b')
  }
+ function plotPages(data){
+  const colors=new Map()
+  function color(c){
+   if(!colors.has(c))colors.set(c,c.slice(1).match(/../g).map(v=>(parseInt(v,16)/255).toFixed(3)).join(' '))
+   return colors.get(c)
+  }
+  const n=x=>+x.toFixed(2),X=x=>n(66+x*1.31),Y=a=>n(105+a*1.31)
+  const painter={
+   label:(x,a,t,size,c,bold)=>text(t,X(x),Y(a),n(size*1.1),bold,color(c)),
+   stroke:(x,a,x2,b,c,w)=>line(X(x),Y(a),X(x2),Y(b),color(c),n(w*1.13)),
+   dot:(x,a,r,c)=>{stream+=`${color(c)} RG 1 J ${n(r*2.4)} w ${X(x)} ${n(842-Y(a))} m ${X(x)} ${n(842-Y(a))} l S 0 J\n`}
+  }
+  const pagesNeeded=Math.ceil(data.length/90)
+  let cursor=0
+  for(let j=0;j<pagesNeeded;j++){
+   const offset=Math.floor(j*data.length/pagesNeeded),limit=Math.floor((j+1)*data.length/pagesNeeded)
+   const begin=later(data.begin,offset),end=later(data.begin,limit-1),records=[]
+   while(cursor<data.records.length&&data.records[cursor].k<=end)records.push(data.records[cursor++])
+   if(!records.length)continue
+   start()
+   text(fullDate(begin)+' a '+fullDate(end),42,87,13,true,green)
+   text(pluralDays(records.length)+' com registro',375,87,10,false,muted)
+   paintTrend({...data,records,begin,end,length:limit-offset},painter)
+   line(44,768,44,782,color('#d88572'),2)
+   text('Início menstrual',51,779,9,true,muted)
+   text('Lacunas indicam falta de resposta. Barras contam tomadas anotadas.',158,779,9,false,muted)
+  }
+ }
+ if(trend)plotPages(trend)
  start()
  for(const e of root.children)if(['section','p'].includes(e.localName))visit(e)
  pages.push(stream)
@@ -766,8 +795,10 @@ function reportPDF(root,period){
 }
 function exportReport(){
  try{
-  const blob=reportPDF($('main'),fmt(month+'-01',{month:'long',year:'numeric'}))
-  const name='Brisa-'+month+'.pdf',url=URL.createObjectURL(blob)
+  const trend=trendMode?trendData:null
+  const period=trend?fullDate(trend.begin)+' a '+fullDate(trend.end):fmt(month+'-01',{month:'long',year:'numeric'})
+  const blob=reportPDF($('main'),period,trend)
+  const name='Brisa-'+(trend?'Evolucao-'+trend.begin+'-a-'+trend.end:month)+'.pdf',url=URL.createObjectURL(blob)
   let file,share=false
   try{file=new File([blob],name,{type:blob.type});share=!!(navigator.share&&navigator.canShare?.({files:[file]}))}catch{}
   openBox('PDF pronto',`<p>${name}</p>${share?'<button class="primary" id="sendPDF">Salvar ou compartilhar PDF</button><p>No iPhone, escolha “Salvar em Arquivos”.</p>':''}
@@ -794,13 +825,176 @@ function dailyReport(days,used){
   return '<tr><th>'+k.slice(-2)+(d.period?'*':'')+'</th>'+cols.map(c=>'<td>'+(d[c]==null?'—':c==='appetite'?level(d[c]):d[c])+'</td>').join('')+'</tr>'
  }).join('')}</tbody></table></section>`
 }
+// Evolution is a read-only view. All selections are temporary.
+let trendMode=false,trendSpan='90',trendEnd='',trendData=null,trendGroup=null
+const spans=[['30','30 dias'],['90','90 dias'],['6m','6 meses'],['1y','1 ano'],['all','Todo o histórico']]
+function trendBegin(end,span,first){
+ if(span==='all')return first||end
+ if(span==='30'||span==='90')return later(end,1-Number(span))
+ // Inclusive calendar months. Clamp the anniversary to the last day of a shorter month.
+ const d=new Date(civilTime(end)),n=d.getUTCDate()
+ d.setUTCDate(1)
+ d.setUTCMonth(d.getUTCMonth()-(span==='6m'?6:12))
+ const last=new Date(d)
+ last.setUTCMonth(last.getUTCMonth()+1,0)
+ if(n>last.getUTCDate())return later(last.toISOString().slice(0,10),1)
+ d.setUTCDate(n)
+ return later(d.toISOString().slice(0,10),1)
+}
+function buildTrend(data,span,end){
+ const entries=new Map()
+ function entry(k){
+  if(!entries.has(k))entries.set(k,{k,d:data.days[k]||{},med:[]})
+  return entries.get(k)
+ }
+ for(const k of Object.keys(data.days))if(k<=end)entry(k)
+ for(const m of data.med)if(m.date<=end)entry(m.date).med.push(m)
+ const all=Array.from(entries.values()).sort((a,b)=>a.k.localeCompare(b.k))
+ const begin=trendBegin(end,span,all[0]?.k)
+ const records=all.filter(r=>r.k>=begin)
+ let maxSleep=12,maxMeds=1
+ for(const r of records){
+  maxSleep=Math.max(maxSleep,Math.ceil((r.d.minutes||0)/60))
+  maxMeds=Math.max(maxMeds,r.med.length)
+ }
+ const scales=[
+  ['mood','Humor',0,4,'#246757'],
+  ['irritability','Irritabilidade',0,3,'#ab563d'],
+  ['energy','Disposição',0,4,'#536897'],
+  ['appetite','Apetite',-2,2,'#805486'],
+  ['minutes','Tempo de sono',0,maxSleep,'#346f85'],
+  ['pain','Cefaleia',0,3,'#a34758'],
+  ['med','Tomadas anotadas',0,maxMeds,'#665b38']
+ ]
+ return {begin,end,length:between(begin,end)+1,records,scales}
+}
+function trendValue(r,key){
+ if(key==='med')return r.med.length||null
+ if(key==='minutes')return r.d.minutes==null?null:r.d.minutes/60
+ return r.d[key]??null
+}
+function trendX(d,k){
+ return d.length===1?178:29+298*between(d.begin,k)/(d.length-1)
+}
+// The same plotting commands draw the SVG and the vector pages of the PDF.
+function paintTrend(d,{label,stroke,dot}){
+ const grey='#53685e',light='#dfe6df'
+ const count=Math.min(4,d.length-1)
+ for(let j=0;j<=count;j++){
+  const k=later(d.begin,count?Math.round(j*(d.length-1)/count):0)
+  const x=trendX(d,k)
+  const t=d.length>365?k.slice(5,7)+'/'+k.slice(2,4):shortDate(k)
+  for(const y of [10,495])label(x-13,y,t,9,grey,false)
+ }
+ const marks=d.records.filter(r=>r.d.period)
+ d.scales.forEach(([key,name,min,max,color],row)=>{
+  const t=18+row*66,top=t+19,bottom=top+37
+  const y=v=>bottom-(v-min)*37/(max-min)
+  const a=d.records.filter(r=>trendValue(r,key)!=null)
+  label(4,t+10,name,11.7,color,true)
+  label(226,t+10,a.length?pluralDays(a.length)+(key==='med'?' com tomada':' com dados'):'sem dados',9,grey,false)
+  const unit=key==='minutes'?'h':''
+  label(4,top+3,(min<0?'+':'')+max+unit,9,grey,false)
+  label(4,bottom+3,level(min),9,grey,false)
+  stroke(29,top,327,top,light,.65)
+  stroke(29,bottom,327,bottom,light,.65)
+  if(min<0)stroke(29,y(0),327,y(0),'#a2ada9',.85)
+  for(const r of marks){
+   const x=trendX(d,r.k)
+   stroke(x,t+14,x,t+62,'#d88572',1.05)
+  }
+  let prev
+  const radius=d.length<=40?2.1:d.length<=100?1.45:.88
+  for(const r of a){
+   const x=trendX(d,r.k),v=y(trendValue(r,key))
+   if(key==='med')stroke(x,bottom,x,v,color,Math.max(.85,Math.min(4,170/d.length)))
+   else if(prev&&between(prev.k,r.k)===1)stroke(prev.x,prev.v,x,v,color,d.length>100?.85:1.3)
+   dot(x,v,radius,color)
+   prev={x,v,k:r.k}
+  }
+ })
+}
+function trendSvg(data){
+ const svg=[]
+ const n=x=>Number(x.toFixed(2))
+ paintTrend(data,{
+  label:(x,y,t,size,c,b)=>svg.push(`<text x="${n(x)}" y="${y}" fill="${c}" font-weight="${b?600:400}" font-size="${size}">${esc(t)}</text>`),
+  stroke:(x,y,x2,y2,c,w)=>svg.push(`<path d="M${n(x)} ${n(y)}L${n(x2)} ${n(y2)}" stroke="${c}" stroke-width="${n(w)}"/>`),
+  dot:(x,y,r,c)=>svg.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${c}"/>`)
+ })
+ return `<svg viewBox="0 0 350 504" class="trend-chart" role="img" aria-label="Sete gráficos diários alinhados por data" onclick="inspectTrend(event,this)">${svg.join('')}</svg>`
+}
+function inspectTrend(e,svg){
+ const box=svg.getBoundingClientRect()
+ const x=(e.clientX-box.left)*350/box.width
+ const p=Math.max(0,Math.min(1,(x-29)/298))
+ openTrendDay(later(trendData.begin,Math.round(p*(trendData.length-1))))
+}
+function openTrendDay(k){
+ if(!realDate(k)||k<trendData.begin||k>trendData.end)return
+ showDaySummary(k)
+ dlg.insertAdjacentHTML('beforeend',`<div class="line"><button ${k===trendData.begin?'disabled':''} onclick="openTrendDay('${later(k,-1)}')">‹ Anterior</button><button ${k===trendData.end?'disabled':''} onclick="openTrendDay('${later(k,1)}')">Seguinte ›</button></div>`)
+}
+function reportTabs(){
+ return `<div class="report-tabs"><button aria-pressed="${!trendMode}" onclick="changeReport(false)">Mensal</button><button aria-pressed="${trendMode}" onclick="changeReport(true)">Evolução</button></div>`
+}
+function changeReport(mode){
+ trendMode=mode
+ if(mode&&!trendEnd)trendEnd=month===today().slice(0,7)?today():iso(new Date(+month.slice(0,4),+month.slice(5),0))
+ render()
+ scrollTo(0,0)
+}
+function changeSpan(span){
+ trendSpan=span
+ if(span==='all')trendEnd=today()
+ render()
+}
+function changeTrendEnd(k){
+ if(!realDate(k)||k>today()||k<'0002-01-01')return render()
+ trendEnd=k
+ render()
+}
+function trendGrouping(i){
+ trendGroup=i
+ $('#trendTable').innerHTML=patterns([trendData.end],i,trendData.begin)
+}
+function trendReport(){
+ const end=trendSpan==='all'?today():(trendEnd||today())
+ const d=trendData=buildTrend(db,trendSpan,end)
+ const i=trendGroup??(startsOf(db.days).length?0:1)
+ const controls=`<h1>Relatório</h1>${reportTabs()}
+ <div class="trend-filter"><label>Período<select onchange="changeSpan(this.value)">${spans.map(([v,t])=>`<option value="${v}" ${v===trendSpan?'selected':''}>${t}</option>`).join('')}</select></label>
+ ${trendSpan==='all'?'':`<label>Até<input type="date" value="${d.end}" max="${today()}" min="0002-01-01" onchange="changeTrendEnd(this.value)"></label>`}</div>`
+ if(!d.records.length)return controls+'<section><h2>Sem registros no período</h2><p>Selecione outra data ou consulte todo o histórico.</p></section>'
+ const medStats=new Map()
+ for(const {k,med} of d.records)for(const m of med){
+  const name=m.name||'A completar'
+  if(!medStats.has(name))medStats.set(name,{dates:new Set(),n:0})
+  const stat=medStats.get(name)
+  stat.dates.add(k);stat.n++
+ }
+ return controls+`<div class="trend-block">
+ <b>${fullDate(d.begin)} a ${fullDate(d.end)}</b>
+ <p>${d.records.length} de ${d.length} dias com registro · <span class="period-key">Início menstrual</span></p>
+ ${trendSvg(d)}
+ <small>Toque no gráfico para consultar um dia. As lacunas indicam falta de resposta. O sono corresponde à noite anterior. Cada barra mostra o número de tomadas anotadas.</small>
+ <label>Abrir uma data<input type="date" min="${d.begin}" max="${d.end}" value="${d.records.at(-1).k}" onchange="openTrendDay(this.value)"></label>
+ <button class="wide" onclick="openTrendDay(this.previousElementSibling.querySelector('input').value)">Ver detalhes do dia</button></div>
+ <section class="follow patterns"><h2>Padrões do período</h2>
+ <label>Agrupar dias por<select onchange="trendGrouping(this.selectedIndex)">${compareModes.map(([,t],j)=>`<option ${j===i?'selected':''}>${t}</option>`).join('')}</select></label>
+ <div id="trendTable">${patterns([d.end],i,d.begin)}</div></section>
+ ${medStats.size?`<section><h2>Medicamentos</h2><small>Dias com tomada anotada · total de tomadas</small>${Array.from(medStats,([name,s])=>`<div class="row"><span>${esc(name)}</span><b>${pluralDays(s.dates.size)} · ${s.n}×</b></div>`).join('')}</section>`:''}
+ <button class="primary" onclick="exportReport()">Exportar PDF do período</button>`
+}
+
 function overview(){
-let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório mensal'}</h1><div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro no mês, incluindo datas do ciclo e horários de humor</p>`
+ if(page===2&&trendMode)return trendReport()
+let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório'}</h1>${page===2?reportTabs():''}<div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro no mês, incluindo datas do ciclo e horários de humor</p>`
 if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${esc(a.time)}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
 let vals=k=>rows.map(r=>r[k]).filter(x=>x!=null),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
 return title+`${together(days)}${patternsPanel(days)}<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p>${dailyReport(days,used)}<button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
 function bar(l,v,j){let n=v.filter(x=>x===j).length;return '<div class="line"><small>'+l+'</small>'+n+'</div><div class="bar"><div style="width:'+100*n/(v.length||1)+'%"></div></div>'}
-function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Para apagar o humor do dia, use Limpar. Tocar no mesmo humor mantém a resposta e os horários. Nas outras escalas, toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section>${rescuePanel()}<section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. As cópias com senha e o original protegido são criptografados pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small id="offlineState">${offline}</small><p>Brisa · versão ${RELEASE}</p></section>`}
+function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Para apagar o humor do dia, use Limpar. Tocar no mesmo humor mantém a resposta e os horários. Nas outras escalas, toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas ou abra Evolução para comparar períodos maiores e exportar os gráficos em PDF.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section>${rescuePanel()}<section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. As cópias com senha e o original protegido são criptografados pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small id="offlineState">${offline}</small><p>Brisa · versão ${RELEASE}</p></section>`}
 let offline='Modo offline ainda não confirmado.'
 function render(){
  const settingsButton=$('header button')

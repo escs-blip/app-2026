@@ -1,6 +1,6 @@
 // Run node tools/sync-release.cjs after changing the application.
-const revision='6929e99009392f54765d899368467f26949892853a7920defe2dbadb62814297'
-const build='b5cfd4d900641067'
+const revision='bd493540d6e29fa7966ee3faaa29fbee7077e4a3db9f25ce322bb910ac455d3b'
+const build='0cdec4af30275359'
 const script='app.js?v='+build
 const key='brisa-10-'+build
 const files=['./',script,'icon.png','small.png','manifest.webmanifest']

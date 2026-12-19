@@ -53,6 +53,20 @@
 .include-grid{display:flex;gap:8px;align-items:center;min-height:40px}
 @media screen{.daily-report{display:none}}
 @media print{.include-grid,#updateNotice{display:none}.daily-report{break-before:page}.daily-report th:first-child{width:10%}.daily-report :is(th,td){font-size:11px;padding:4px 2px}}
+.report-tabs{display:flex;gap:4px;background:#eeeae1;border-radius:16px;padding:4px;margin:12px 0}
+.report-tabs button{flex:1;background:none;font-size:15px}
+.report-tabs button[aria-pressed=true]{background:#316858;color:white}
+.trend-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:9px}
+.trend-filter label{margin:0;min-width:0}
+.trend-filter label:only-child{grid-column:1/-1}
+.trend-filter select,.trend-filter input,.trend-block input{background:#fffefa;border:1px solid #e0ddd3}
+.trend-filter input,.trend-block input{appearance:none;min-height:46px}
+.trend-block{margin:14px 0;padding:15px 12px;background:#fffefa;border:1px solid #ede9de;border-radius:21px}
+.trend-block>b{display:block;text-align:center;font-size:17px}
+.trend-block p{margin:4px 0 12px;text-align:center;font-size:13px}
+.trend-chart{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation;font-variant-numeric:tabular-nums}
+.period-key{border-left:2px solid #d88572;padding-left:5px;white-space:nowrap}
+@media print{.report-tabs,.trend-filter,.trend-block label{display:none}.trend-block{break-inside:avoid}.trend-chart{max-height:75vh}}
 </style>
-<header><span class="brand">Brisa</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="updateNotice" role="status"></div><div id="warn" role="alert"></div><main></main><nav></nav><dialog></dialog><script src="app.js?v=b5cfd4d900641067"></script></html>
+<header><span class="brand">Brisa</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="updateNotice" role="status"></div><div id="warn" role="alert"></div><main></main><nav></nav><dialog></dialog><script src="app.js?v=0cdec4af30275359"></script></html>
 

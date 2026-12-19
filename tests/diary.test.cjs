@@ -216,3 +216,60 @@ test('only recorded starts count, and medication-only dates appear in backup sum
  assert.ok(html.includes('Inícios com dados'))
  assert.ok(html.includes('2/5'))
 })
+
+test('evolution uses inclusive periods across leap days and short months',()=>{
+ const {run}=app()
+ assert.equal(run("trendBegin('2024-03-01','30')"),'2024-02-01')
+ assert.equal(run("trendBegin('2024-03-30','90')"),'2024-01-01')
+ assert.equal(run("trendBegin('2024-08-31','6m')"),'2024-03-01')
+ assert.equal(run("trendBegin('2024-02-29','1y')"),'2023-03-01')
+ assert.equal(run("buildTrend(sample,'1y','2024-12-31').length"),366)
+ assert.equal(run("buildTrend(sample,'all','2023-12-31').length"),1)
+})
+test('evolution keeps medicine-only dates, counts doses and clips both ends',()=>{
+ const {run}=app()
+ run(`sample.med.push({...sample.med[0],date:'2025-09-30'},{...sample.med[0],time:'19:20'})
+      sample.days['2025-11-16']={mood:3}
+      trendData=buildTrend(sample,'all','2025-11-15')`)
+ assert.equal(run('trendData.begin'),'2025-09-30')
+ assert.equal(run("trendData.records.map(r=>r.k).join(',')"),'2025-09-30,2025-11-12,2025-11-15')
+ assert.equal(run("trendValue(trendData.records[1],'med')"),null)
+ assert.equal(run("trendValue(trendData.records[2],'med')"),2)
+ assert.equal(run("buildTrend(sample,'30','2025-11-15').records.length"),2)
+})
+test('plot preserves zeros, breaks missing days and aligns cycle marks on seven scales',()=>{
+ const {run}=app()
+ run(`sample.days['2025-11-13']={mood:1}
+      sample.days['2025-11-15'].mood=2
+      const plot=buildTrend(sample,'30','2025-11-15'), strokes=[], dots=[]
+      paintTrend(plot,{label(){},stroke(...v){strokes.push(v)},dot(...v){dots.push(v)}})`)
+ assert.equal(run("dots.filter(d=>d[3]===plot.scales[0][4]).length"),3)
+ assert.equal(run("strokes.filter(s=>s[4]===plot.scales[0][4]).length"),1)
+ assert.equal(run("strokes.filter(s=>s[4]==='#d88572'&&s[0]===trendX(plot,'2025-11-12')).length"),7)
+})
+test('switching periods, reading days and regrouping leave monthly data intact',()=>{
+ const original=JSON.stringify(sample),{run,el,store}=app(original)
+ el('dialog').insertAdjacentHTML=()=>{}
+ run("go(2);changeReport(true);changeTrendEnd('2025-11-15')")
+ assert.equal(run('trendData.length'),90)
+ run("changeSpan('30');trendGrouping(1)")
+ assert.match(el('#trendTable').innerHTML,/17\/10\/2025 a 15\/11\/2025 · 30 dias/)
+ run("inspectTrend({clientX:337},{getBoundingClientRect:()=>({left:10,width:350})})")
+ assert.match(el('dialog').innerHTML,/15\/11\/2025/)
+ assert.match(el('dialog').innerHTML,/Example/)
+ run("changeTrendEnd('2025-10-01')")
+ assert.match(el('main').innerHTML,/Sem registros no período/)
+ run('changeReport(false)')
+ assert.match(el('main').innerHTML,/Imprimir/)
+ assert.equal(store.brisa1,original)
+ assert.equal(run('JSON.stringify(db)'),original)
+})
+test('PDF keeps each chart page within 90 days including a leap year',async()=>{
+ const {run}=app()
+ const pdf=run(`const days={}
+ for(let i=0;i<366;i++)days[later('2024-01-01',i)]={mood:i%5}
+ reportPDF({children:[]},'2024',buildTrend({days,med:[]},'1y','2024-12-31'))`)
+ const source=await pdf.text()
+ assert.match(source,/\/Count 6\b/) // Five charts and one page for the report sections.
+ assert.doesNotMatch(source,/NaN|Infinity/)
+})
