@@ -298,11 +298,157 @@ function comparisonPanel(rows){
  const {groups,unknown}=sleepComparison(rows),fraction=(a,b)=>b?a+'/'+b:'—'
  return `<section><h2>Sono e hipnóticos</h2><small>Compare a noite anterior e a disposição ao acordar ou durante o dia seguinte.</small><div class="compare"><span></span><b>Com uso</b><b>Sem uso</b><span>Noites avaliadas¹</span>${groups.map(g=>'<b>'+g.n+'</b>').join('')}<span>Sono bom ou ótimo</span>${groups.map(g=>'<b>'+fraction(g.sleep.good,g.sleep.n)+'</b>').join('')}<span>Tempo médio de sono</span>${groups.map(g=>'<b>'+(g.minutes.n?duration(g.minutes.avg)+'<small> ('+g.minutes.n+' noites)</small>':'—')+'</b>').join('')}<span>Disposição baixa ou nula no dia seguinte</span>${groups.map(g=>'<b>'+fraction(g.energy.low,g.energy.n)+'</b>').join('')}</div><p>¹ Dias com ao menos um dado de sono ou disposição e resposta explícita sobre uso de hipnótico. ${unknown} dia(s) sem essa resposta ficam fora da comparação.</p><small>Os dados descrevem associações, sem demonstrar efeito do medicamento. Cada linha usa somente os registros disponíveis.</small></section>`
 }
+// Build a local A4 document from the current report, including the selected comparison.
+function reportPDF(root,period){
+ const pages=[],ink='0.13 0.27 0.24',muted='0.29 0.38 0.36',green='0.15 0.39 0.32'
+ let stream='',y=0
+ const clean=s=>String(s).replace(/\s+/g,' ').trim().replace(/[−–—]/g,'-').replace(/●/g,'•')
+ const hex=s=>Array.from(clean(s),c=>(c==='•'?149:c.charCodeAt(0)<=255?c.charCodeAt(0):63).toString(16).padStart(2,'0')).join('')
+ function text(s,x,top,size=10,bold=false,color=ink){
+  stream+=`BT /F${bold?2:1} ${size} Tf ${color} rg ${x} ${842-top} Td <${hex(s)}> Tj ET\n`
+ }
+ function line(x,a,z,b,color='0.83 0.88 0.86',width=0.7){
+  stream+=`${color} RG ${width} w ${x} ${842-a} m ${z} ${842-b} l S\n`
+ }
+ function start(){
+  if(stream)pages.push(stream)
+  stream=''
+  text('Brisa',42,48,21,true,green)
+  text('Relatório mensal  /  '+period,133,47,12,true)
+  line(42,63,553,63,green)
+  line(42,792,553,792)
+  text('Brisa   /   '+period,42,810,9,false,muted)
+  text('Pág. '+(pages.length+1),505,810,9)
+  y=85
+ }
+ function room(h){if(y+h>785)start()}
+ function wrap(value,w,size){
+  const lines=[]
+  let part='',width=0
+  const measure=c=>size*('ilI.,:;! |'.includes(c)?0.34:'MWmw@%'.includes(c)?1:c===c.toUpperCase()?0.78:0.61)
+  for(const word of clean(value).split(' ')){
+   const len=Array.from(word).reduce((n,c)=>n+measure(c),0)
+   if(part&&width+len+size*.34>w){lines.push(part);part='';width=0}
+   if(part){part+=' ';width+=size*.34}
+   for(const c of word){
+    if(width+measure(c)>w){lines.push(part);part='';width=0}
+    part+=c;width+=measure(c)
+   }
+  }
+  return [...lines,part]
+ }
+ function paragraph(s,bold=false){
+  if(!clean(s))return
+  const lines=wrap(s,507,10)
+  room(lines.length*14+6)
+  lines.forEach(l=>{text(l,42,y,10,bold,bold?ink:muted);y+=14})
+  y+=5
+ }
+ function row(cells,head=false,cycle=false){
+  const widths=cells.length===4?[197,104,104,106]:cells.length===3?[259,126,126]:cycle?[85,426]:[389,122]
+  const cols=cells.map((v,i)=>wrap(v,widths[i]-12,10))
+  const h=Math.max(...cols.map(c=>c.length))*13+7
+  room(h)
+  if(head)stream+='0.91 0.95 0.93 rg 42 '+(842-y-h+13)+' 511 '+h+' re f\n'
+  let x=46
+  cols.forEach((col,i)=>{
+   col.forEach((s,j)=>text(s,x,y+j*13,10,head||i>0))
+   x+=widths[i]
+  })
+  y+=h
+  line(42,y-13,553,y-13)
+ }
+ function graph(svg){
+  room(285)
+  const scale=1.48,X=x=>54+Number(x)*scale,Y=a=>y+Number(a)*scale
+  for(const v of [-2,-1,0,1,2])line(X(22),Y(74-v*30),X(315),Y(74-v*30),v?'0.86 0.89 0.88':muted)
+  for(const e of svg.querySelectorAll('text'))text(e.textContent,X(e.getAttribute('x'))-4,Y(e.getAttribute('y')))
+  for(const e of svg.querySelectorAll('line,circle')){
+   const color=(e.getAttribute('stroke')||e.getAttribute('fill'))==='#486579'?'0.22 0.37 0.47':'0.68 0.35 0.12'
+   const a=k=>e.getAttribute(k)
+   if(e.localName==='line')line(X(a('x1')),Y(a('y1')),X(a('x2')),Y(a('y2')),color,1.7)
+   else{
+    const r=Number(a('r'))
+    stream+=`${color} rg ${X(a('cx'))-r} ${842-Y(a('cy'))-r} ${2*r} ${2*r} re f\n`
+   }
+  }
+  y+=249
+  text('Diário',52,y,10,true,'0.22 0.37 0.47')
+  text('Média de 7 dias',132,y,10,true,'0.68 0.35 0.12')
+  y+=18
+ }
+ const value=e=>e.nodeType===3?e.textContent:Array.from(e.childNodes,value).join(' ')
+ function visit(e){
+  if(e.nodeType===3){paragraph(e.textContent);return}
+  if(e.nodeType!==1)return
+  const tag=e.localName,has=c=>e.classList.contains(c)
+  if(['button','label','details','br','select'].includes(tag)||has('bar'))return
+  if(tag==='section'){
+   room(e.querySelectorAll('.compare').length?310:has('appetite')?405:has('follow')?Math.min(670,150+e.querySelectorAll('tr').length*24):Math.min(265,80+e.querySelectorAll('.line,.row').length*20))
+   y+=8
+   for(const child of e.childNodes)visit(child)
+   y+=7
+  }else if(tag==='h2'){
+   text(value(e),42,y,15,true,green);y+=22
+  }else if(tag==='svg')graph(e)
+  else if(tag==='table'){
+   y+=6
+   const rows=Array.from(e.querySelectorAll('tr'),tr=>Array.from(tr.children,value))
+   room(48+Math.min(5,rows.length)*24)
+   if(e.getAttribute('aria-label'))paragraph(e.getAttribute('aria-label'),true)
+   rows.forEach((r,i)=>{if(i&&y+54>785){start();row(rows[0],true)}row(r,!i)})
+  }else if(has('compare')){
+   const cells=Array.from(e.children,value)
+   room(160)
+   for(let i=0;i<cells.length;i+=3)row(cells.slice(i,i+3),!i)
+  }else if(has('line')||has('row')){
+   const cells=Array.from(e.childNodes,value).filter(v=>clean(v))
+   if(e.children[0]?.querySelectorAll('small').length)cells[0]=cells[0].replace(/ (Cefaleia em|Dor sem)/,' · $1')
+   if(cells.length===2)row(cells,false,e.children[0]?.localName==='b')
+   else paragraph(value(e))
+  }else if(tag==='div'){
+   if(has('print-only'))room(130)
+   for(const child of e.childNodes)visit(child)
+  }else if(tag==='small'&&e.previousElementSibling?.localName==='svg'){
+   paragraph(e.lastChild.textContent)
+  }else paragraph(value(e),tag==='b')
+ }
+ start()
+ for(const e of root.children)if(['section','p'].includes(e.localName))visit(e)
+ pages.push(stream)
+ // ASCII streams and hex-encoded WinAnsi text keep byte offsets exact.
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>',
+  `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')}] >>`,
+  ...['Helvetica','Helvetica-Bold'].map(f=>`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)]
+ pages.forEach((s,i)=>objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+i*2} 0 R >>`,`<< /Length ${s.length} >>\nstream\n${s}endstream`))
+ let pdf='%PDF-1.4\n',xref='0000000000 65535 f \n'
+ objects.forEach((obj,i)=>{xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n';pdf+=(i+1)+' 0 obj\n'+obj+'\nendobj\n'})
+ pdf+='xref\n0 '+(objects.length+1)+'\n'+xref+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n'
+ return new Blob([pdf],{type:'application/pdf'})
+}
+function exportReport(){
+ try{
+  const blob=reportPDF($('main'),fmt(month+'-01',{month:'long',year:'numeric'}))
+  const name='Brisa-'+month+'.pdf',url=URL.createObjectURL(blob)
+  let file,share=false
+  try{file=new File([blob],name,{type:blob.type});share=!!(navigator.share&&navigator.canShare?.({files:[file]}))}catch{}
+  openBox('PDF pronto',`<p>${name}</p>${share?'<button class="primary" id="sendPDF">Salvar ou compartilhar PDF</button><p>No iPhone, escolha “Salvar em Arquivos”.</p>':''}
+  <a class="download" href="${url}" download="${name}">Baixar PDF</a>
+  <a class="download" href="${url}" target="_blank" rel="noopener">Abrir PDF</a>
+  <small id="pdfHelp" role="status">O PDF contém dados de saúde e não tem senha. Se o download não iniciar, abra o PDF e use Compartilhar.</small>`)
+  dlg.addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(url),60000),{once:true})
+  if(share)$('#sendPDF').onclick=async()=>{
+   try{await navigator.share({files:[file]})}
+   catch(err){if(err.name!=='AbortError')$('#pdfHelp').textContent='Não foi possível compartilhar. Use Baixar PDF ou Abrir PDF.'}
+  }
+ }catch(err){openBox('PDF indisponível','<p>Não foi possível gerar o arquivo. Você ainda pode usar Imprimir.</p>')}
+}
+
 function overview(){
 let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório mensal'}</h1><div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro</p>`
 if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${a.time}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
 let vals=k=>rows.map(r=>r[k]).filter(x=>x!=null),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
-return title+`<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p><button class="primary" onclick="print()">Imprimir ou salvar em PDF</button>`}
+return title+`<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p><button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
 function bar(l,v,j){let n=v.filter(x=>x===j).length;return '<div class="line"><small>'+l+'</small>'+n+'</div><div class="bar"><div style="width:'+100*n/(v.length||1)+'%"></div></div>'}
 function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Brisa no iPhone</summary><p>Abra o endereço do Brisa no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta em iCloud Drive.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Brisa e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Restaurar ou verificar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section><section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. Apenas o arquivo de backup é criptografado pelo Brisa. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small>${offline}</small><p>Brisa · versão 4</p></section>`}
 let offline='Modo offline ainda não confirmado.'

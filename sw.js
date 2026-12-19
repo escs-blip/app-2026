@@ -1,5 +1,5 @@
 // Increment the cache identifier whenever the application files change.
-const key='brisa-7',files=['./','app.js','icon.png','small.png','manifest.webmanifest']
+const key='brisa-8',files=['./','app.js','icon.png','small.png','manifest.webmanifest']
 self.oninstall=e=>e.waitUntil((async()=>{
  const c=await caches.open(key)
  for(const f of files){
