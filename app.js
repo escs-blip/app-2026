@@ -1,5 +1,5 @@
-const $=s=>document.querySelector(s),dlg=$('dialog'),key='brisa1',pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date()),clock=()=>new Date().toTimeString().slice(0,5),fmt=(d,o)=>new Date(d+'T12:00').toLocaleDateString('pt-BR',o),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),cats=['Analgésico','Hipnótico','Benzodiazepínico','Outro'],paths=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 6H21V21H3ZM3 10H21M8 3V7M16 3V7','M4 20V12M12 20V4M20 20V8','M3 7H21M3 17H21M8 4V10M16 14V20','M5 18V16A9 9 0 1 1 21 12V20H11V16H5M13 6L10 10H14L11 14','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10','M13 2L4 14H11L10 22L20 9H13Z','M5 12L12 5A5 5 0 0 1 19 12L12 19A5 5 0 0 1 5 12M8 9L15 16'],icon=i=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" style="vertical-align:middle"><path d="'+paths[i]+'"/></svg>'
-const RELEASE='5.5',FORMAT=1,rescueKey='brisa1-original-protegido'
+const $=s=>document.querySelector(s),dlg=$('dialog'),key='brisa1',pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>iso(new Date()),clock=()=>new Date().toTimeString().slice(0,5),fmt=(d,o)=>new Date(d+'T12:00').toLocaleDateString('pt-BR',o),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),cats=['Analgésico','Hipnótico','Benzodiazepínico','Outro','Triptano'],paths=['M3 11L12 3L21 11V21H15V14H9V21H3Z','M3 6H21V21H3ZM3 10H21M8 3V7M16 3V7','M4 20V12M12 20V4M20 20V8','M3 7H21M3 17H21M8 4V10M16 14V20','M5 18V16A9 9 0 1 1 21 12V20H11V16H5M13 6L10 10H14L11 14','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z','M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 14Q12 19 16 14M9 9V10M15 9V10','M13 2L4 14H11L10 22L20 9H13Z','M5 12L12 5A5 5 0 0 1 19 12L12 19A5 5 0 0 1 5 12M8 9L15 16'],icon=i=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" style="vertical-align:middle"><path d="'+paths[i]+'"/></svg>'
+const RELEASE='6.0',FORMAT=1,rescueKey='brisa1-original-protegido'
 let db={days:{},med:[],fav:[]},date=today(),month=date.slice(0,7),page=0,msg='',raw=null
 let loadIssue='',unsaved=false,originalVerified=false
 function compatible(obj){
@@ -72,69 +72,95 @@ function save(m='Salvo neste aparelho',refresh=true){
 function go(i){if(i===2){trendMode=false;trendEnd='';trendData=null;trendSpan='90';trendGroup=null}page=i;if(!i)date=today();month=date.slice(0,7);msg='';render();scrollTo(0,0)}
 function openBox(t,h){dlg.innerHTML='<div class="line"><h2>'+t+'</h2><button class="plain" onclick="dlg.close()">Fechar</button></div>'+h;if(!dlg.open)dlg.showModal()}
 const art=`<svg viewBox="0 0 160 110" aria-hidden="true"><g opacity="0.35"><path d="M80 8L26.5 67.5" stroke="#8fae9c" stroke-width="1.6"/><circle cx="26.5" cy="67.5" r="6" fill="#acc8ac"/></g><g opacity="0.5"><path d="M80 8L51.3 82.7" stroke="#8fae9c" stroke-width="1.6"/><circle cx="51.3" cy="82.7" r="7" fill="#94b89d"/></g><g opacity="0.65"><path d="M80 8L80.0 88.0" stroke="#8fae9c" stroke-width="1.6"/><circle cx="80.0" cy="88.0" r="8" fill="#6a9982"/></g><g opacity="0.8"><path d="M80 8L108.7 82.7" stroke="#8fae9c" stroke-width="1.6"/><circle cx="108.7" cy="82.7" r="9" fill="#e5aa78"/></g><g opacity="1"><path d="M80 8L133.5 67.5" stroke="#8fae9c" stroke-width="1.6"/><circle cx="133.5" cy="67.5" r="11" fill="#d98652"/></g><circle cx="80" cy="8" r="3.5" fill="#6a9982"/></svg>`
-const sleepUseLabels=['Não','Sim']
-const fields=[['pain','Cefaleia',['Sem dor','Leve','Moderada','Intensa']],['sleep','Sono',['Péssimo','Ruim','Regular','Bom','Ótimo']],['mood','Humor',['Péssimo','Ruim','Regular','Bom','Ótimo']],['energy','Disposição',['Nula','Baixa','Média','Boa','Ótima']],['irritability','Irritabilidade',['Ausente','Leve','Moderada','Intensa']]]
-// A change made while reviewing an older day is not a measurement taken that day.
-function recordMood(d,v){
- if(v===''){delete d.mood;return}
- if(v===d.mood)return
- d.mood=v
- if(date===today()){
-  const log=d.moodLog??=[]
-  log.push({time:clock(),value:v})
+// 1 was "Sim" before version 6. 2 is a smaller dose than usual.
+const sleepUseLabels=['Não','Dose de sempre','Dose menor'],sleepUseOrder=[0,2,1]
+const fields=[['pain','Cefaleia',['Sem dor','Leve','Moderada','Intensa']],['sleep','Sono',['Péssimo','Ruim','Regular','Bom','Ótimo']],['mood','Humor',['Péssimo','Ruim','Regular','Bom','Ótimo']],['energy','Energia',['Nula','Baixa','Média','Boa','Ótima','Excessiva']],['irritability','Irritabilidade',['Ausente','Leve','Moderada','Intensa']],['anxiety','Ansiedade',['Ausente','Leve','Moderada','Intensa']]]
+// Mood, irritability and anxiety can be marked several times a day. d[key] is the latest
+// value; the log keeps each time. A new tap within ten minutes corrects the previous one.
+const logs={mood:'moodLog',irritability:'irritabilityLog',anxiety:'anxietyLog'}
+const logLimit={moodLog:4,irritabilityLog:3,anxietyLog:3}
+const clockMinutes=t=>+t.slice(0,2)*60+ +t.slice(3)
+const soon=(a,b)=>clockMinutes(b)>=clockMinutes(a)&&clockMinutes(b)-clockMinutes(a)<10
+const labelsOf=k=>fields.find(f=>f[0]===k)[2]
+function recordScale(d,k,v){
+ if(date!==today()){
+  if(d[k]===v)return false
+  d[k]=v
+  return true
  }
+ const log=d[logs[k]]??=[],last=log.at(-1),now=clock()
+ if(last&&soon(last.time,now)){
+  if(last.value===v&&d[k]===v)return false
+  last.value=v
+ }else log.push({time:now,value:v})
+ d[k]=v
+ return true
 }
-function moodHistory(d,editable=true){
- if(!d.moodLog?.length)return ''
- return `<details><summary>Registros de humor · ${d.moodLog.length}</summary>
- <p>Horários dos valores registrados neste dia. Podem incluir correções. Só a opção selecionada acima entra no resumo diário.</p>
- ${d.moodLog.map(({time,value})=>`<div class="row"><span>${time}</span><b>${fields[2][2][value]}</b></div>`).join('')}
- ${editable?'<button class="plain" onclick="clearMoodLog()">Apagar histórico de horários</button>':''}</details>`
+function undoScale(k){
+ const d=db.days[date]
+ if(!d)return
+ const log=d[logs[k]]
+ if(log?.length&&log.at(-1).value===d[k])log.pop()
+ if(log?.length)d[k]=log.at(-1).value
+ else{delete d[k];delete d[logs[k]]}
+ if(!Object.keys(d).length)delete db.days[date]
+ save('Última marcação desfeita')
 }
-function clearMoodLog(){
- if(confirm('Apagar o histórico de humor deste dia? A avaliação selecionada será mantida.'))set('moodLog','')
+// Older logs may hold corrections. Values replaced within ten minutes are skipped when
+// reading, never deleted.
+const moments=(d,k)=>(d?.[logs[k]]||[]).filter((e,i,all)=>!all[i+1]||!soon(e.time,all[i+1].time))
+function range(d,k){
+ if(d?.[k]==null)return null
+ const values=[...moments(d,k).map(e=>e.value),d[k]]
+ return [Math.min(...values),Math.max(...values)]
+}
+const best=(d,k)=>logs[k]?range(d,k)?.[1]??null:d?.[k]??null
+const worst=(d,k)=>!logs[k]?d?.[k]??null:range(d,k)?.[k==='mood'?0:1]??null
+const swing=d=>{const r=range(d,'mood');return r?r[1]-r[0]:null}
+const rangeText=(d,k)=>{const r=range(d,k);return !r?'—':r[0]===r[1]?String(r[0]):r[0]+'-'+r[1]}
+function momentsLine(d,k){
+ const list=moments(d,k)
+ return list.length?'<p class="moments">'+list.map(e=>'<span><small>'+e.time+'</small> '+labelsOf(k)[e.value]+'</span>').join('')+'</p>':''
 }
 function contextHelp(){
  const hints={
-  focus:'Foi difícil parar uma atividade mesmo querendo fazer outra, como ir dormir.',
-  mental:'Precisei manter a concentração para resolver algo trabalhoso, como estudar um assunto difícil.',
-  decisions:'Tive de pesar várias alternativas em sequência, como ao organizar uma viagem.',
-  rest:'Depois da pausa, ficou mais fácil retomar o que eu estava fazendo.',
-  pleasure:'Gostei de fazer algo enquanto fazia, mesmo que tenha sido produtivo ou cansativo.',
-  sensory:'Quis reduzir luz, barulho ou interação porque os estímulos estavam me incomodando.',
+  busy:'Precisei dar conta de mais coisas, esforço mental ou decisões do que num dia comum.',
   stress:'Uma situação me deixou tensa ou preocupada e foi difícil desligar dela.',
-  sensitivity:'Algo me afetou mais do que costuma me afetar em situações parecidas.',
-  crying:'Chorei, mesmo que por pouco tempo.',
-  routine:'Algo mudou meu horário ou meus hábitos de forma perceptível.',
-  demand:'Precisei fazer ou conciliar mais coisas do que num dia comum.',
-  pms:'Reconheci sintomas que costumo associar à TPM. A data do ciclo sozinha não basta.'
+  sensory:'Quis reduzir luz, barulho ou interação porque os estímulos estavam me incomodando.',
+  focus:'Fiquei tão imersa que perdi a hora, deixei coisas de lado ou esqueci algo.',
+  routine:'Almoço fora, evento, visita, viagem. Um dia diferente do meu normal, mesmo que bom.',
+  rest:'Cochilei durante o dia.',
+  exercise:'Caminhei ou fiz algum exercício. Qualquer duração conta.'
  }
- openBox('Quando marcar?', '<p>Escolha o que reconheceu. Uma atividade pode ser prazerosa e difícil de interromper ao mesmo tempo. Se ficar em dúvida, pode deixar em branco.</p>'+factorGroups.map(([,ids])=>ids.map(id=>'<p><b>'+factors.find(f=>f[0]===id)[1]+'</b><br>'+hints[id]+'</p>').join('')).join(''))
+ openBox('Quando marcar?','<p>Aqui entra o que aconteceu. O que você sentiu fica em Humor, Irritabilidade e Ansiedade.</p>'+contextIds.map(id=>'<p><b>'+factorName(id)+'</b><br>'+hints[id]+'</p>').join(''))
 }
 // Relative to recorded dates only. Never use the calendar forecast here.
 function cycleGroup(starts,k){
  const {lastStart,next}=cycleAt(starts,k)
  if(lastStart&&between(lastStart,k)<5)return 1
- if(next&&between(k,next)<=5)return 0
+ if(next&&between(k,next)<=7)return 0
  return lastStart&&next?2:null
 }
 const compareModes=[
- ['period','Ciclo menstrual',['Antes','Dias 1–5','Demais']],
- ['mood','Humor',['Ruim¹','Regular','Bom¹']],
- ['irritability','Irritabilidade',['Ausente','Leve','Mod. ou intensa']],
+ ['period','Ciclo menstrual',['Semana antes','Dias 1–5','Demais']],
+ ['mood','Humor · pior momento',['Ruim¹','Regular','Bom¹']],
+ ['irritability','Irritabilidade · pior momento',['Ausente','Leve','Mod. ou intensa']],
+ ['anxiety','Ansiedade · pior momento',['Ausente','Leve','Mod. ou intensa']],
  ['appetite','{item}',['Abaixo','Habitual','Acima']],
- ['energy','Disposição',['Baixa¹','Média','Boa¹']],
+ ['energy','Energia',['Baixa¹','Média','Boa¹','Excessiva']],
  ['sleep','Qualidade do sono',['Ruim¹','Regular','Bom¹']],
  ['pain','Cefaleia',['Sem dor','Leve','Mod. ou intensa']],
- ['missed','Dose esquecida',['Sem marcação','Marcada']]
+ ['missed','Dose esquecida',['No dia','Dia seguinte','Demais']]
 ]
 function indicatorGroup(field,v){
- if(field==='missed')return v===true?1:0
  if(v==null)return null
  if(field==='appetite')return Math.sign(v)+1
- if(field==='pain'||field==='irritability')return Math.min(2,v)
+ if(field==='pain'||field==='irritability'||field==='anxiety')return Math.min(2,v)
+ if(field==='energy'&&v===5)return 3
  return Math.sign(v-2)+1
 }
+// The day after a missed dose is its own group, so it never counts as an ordinary day.
+const missedGroup=(days,k)=>days[k]?.missed?0:days[later(k,-1)]?.missed?1:2
 function rateCell(n,total){
  return total?Math.round(100*n/total)+'%<br><small>'+n+'/'+total+'</small>':'—'
 }
@@ -151,9 +177,9 @@ function patterns(days,index,from=null){
  let omitted=0
  for(let k=begin;k<=end;k=later(k,1)){
   const d=db.days[k]||{}
-  const g=field==='period'?cycleGroup(starts,k):indicatorGroup(field,d[field])
+  const g=field==='period'?cycleGroup(starts,k):field==='missed'?missedGroup(db.days,k):indicatorGroup(field,worst(d,field))
   if(g!=null)possible[g]++
-  if(!meds.has(k)&&!Object.keys(d).some(key=>key!=='period'&&key!=='moodLog'))continue
+  if(!meds.has(k)&&!Object.keys(d).some(key=>key!=='period'&&!logLimit[key]))continue
   if(g==null){omitted++;continue}
   groups[g].push({k,d})
  }
@@ -162,9 +188,9 @@ function patterns(days,index,from=null){
  if(cycle){
   if(!starts.length)return info+'<p>Para comparar com o ciclo, registre o início da menstruação em Contexto do dia. As datas anteriores também podem ser incluídas.</p>'
   const n=starts.filter(s=>s>=begin&&s<=end).length
-  info+=`<p>Antes = 5 dias anteriores a cada início registrado. Dia 1 é o início da menstruação. O grupo vai até o dia 5. Demais = outros dias entre dois inícios conhecidos.</p><small>${n} ${n===1?'início registrado':'inícios registrados'} no período. Ao registrar outro início, os grupos são recalculados. Confira se anotou todos. Datas fora do período também ajudam a delimitar os grupos.</small>`
- }else if(['sleep','energy','mood'].includes(field))info+='<p>¹ Os dois níveis mais baixos ficam juntos, assim como os dois mais altos.</p>'
- if(field==='missed')info+='<p>Sem marcação não confirma que todas as doses foram tomadas. Dias anteriores à criação do botão também entram nesse grupo.</p>'
+  info+=`<p>Semana antes = 7 dias anteriores a cada início registrado. Dia 1 é o início da menstruação. O grupo vai até o dia 5. Demais = outros dias entre dois inícios conhecidos.</p><small>${n} ${n===1?'início registrado':'inícios registrados'} no período. Ao registrar outro início, os grupos são recalculados. Confira se anotou todos. Datas fora do período também ajudam a delimitar os grupos.</small>`
+ }else if(['sleep','energy','mood'].includes(field))info+='<p>¹ Nula e baixa, ou péssimo e ruim, ficam juntos. Boa e ótima, ou bom e ótimo, também.</p>'
+ if(field==='missed')info+='<p>Demais reúne os dias sem marcação, o que não confirma que todas as doses foram tomadas. Dias anteriores à criação do botão também entram aí.</p>'
  const total=groups.flat().length
  if(!total)return info+'<p>Ainda não há registros que possam ser agrupados nesse período.</p>'
  function row(label,fn){
@@ -178,34 +204,37 @@ function patterns(days,index,from=null){
   })
   return new Set(anchors).size
  })
- function rate(key,label,test){
+ function rate(key,label,test,read=worst){
   if(key===field)return
   rows+=row(label,g=>{
    const a=g.filter(({d})=>d[key]!=null)
    if(!a.length)return '—'
-   const n=a.filter(({d})=>test(d[key])).length
+   const n=a.filter(({d})=>test(read(d,key))).length
    return rateCell(n,a.length)
   })
  }
  rate('irritability','Irritabilidade moderada ou intensa',v=>v>=2)
  rate('mood','Humor ruim ou péssimo',v=>v<2)
- rate('mood','Humor bom ou ótimo',v=>v>2)
+ rate('mood','Humor bom ou ótimo',v=>v>2,best)
+ rate('mood','Humor variou 2 níveis ou mais',v=>v>=2,swing)
+ rate('anxiety','Ansiedade moderada ou intensa',v=>v>=2)
  rate('appetite','{item} abaixo do habitual',v=>v<0)
  rate('appetite','{item} acima do habitual',v=>v>0)
- rate('energy','Disposição baixa ou nula',v=>v<2)
- rate('energy','Disposição boa ou ótima',v=>v>2)
+ rate('energy','Energia baixa ou nula',v=>v<2)
+ rate('energy','Energia boa ou ótima',v=>v===3||v===4)
+ rate('energy','Energia excessiva',v=>v===5)
  rate('sleep','Sono ruim ou péssimo',v=>v<2)
  rows+=row('Sono médio',g=>{
   const values=g.map(({d})=>d.minutes).filter(Number.isInteger)
   return values.length?duration(Math.round(values.reduce((a,b)=>a+b,0)/values.length))+'<br><small>n='+values.length+'</small>':'—'
  })
  rate('pain','Cefaleia',v=>v>0)
- rate('hyp','Uso de hipnótico',v=>v===1)
+ rate('hyp','Uso de hipnótico',v=>v>0)
  const names=new Set(groups.flat().flatMap(({k})=>Array.from(meds.get(k)||[])))
  for(const name of names)rows+=row(name+' · dias com tomada anotada',g=>rateCell(g.filter(({k})=>meds.get(k)?.has(name)).length,g.length))
  return info+`<table><thead><tr><th>${title}</th>${labels.map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table>`.replaceAll('{item}',itemHTML())+`
  <p>Cada sintoma usa apenas dias com resposta. Para cada medicamento, a fração mostra dias com tomada anotada entre os dias com registro no grupo. Várias doses no mesmo dia contam uma vez. Zero não confirma ausência de uso. O traço indica falta de dados.</p>
- <small>${omitted?pluralDays(omitted)+' sem informação suficiente para agrupar. ':''}O sono corresponde à noite anterior. Para o humor, vale a avaliação final do dia. Poucos registros podem distorcer os percentuais. Uma diferença não demonstra causa.</small>`
+ <small>${omitted?pluralDays(omitted)+' sem informação suficiente para agrupar. ':''}O sono corresponde à noite anterior. Humor, irritabilidade e ansiedade contam o que apareceu em qualquer momento do dia, não só a última marcação. Poucos registros podem distorcer os percentuais. Uma diferença não demonstra causa.</small>`
 }
 function patternsPanel(days){
  const index=startsOf(db.days).length?0:1
@@ -229,53 +258,62 @@ function together(days){
  const colors=['#e1ebf5','#f2f7fc','#edece6','#fae9d6','#eec598']
  return `<details class="timeline"><summary>Ver o mês dia a dia</summary>
  <p>Azul indica o início da escala e laranja, o fim. Toque em uma data para ver as respostas. O traço indica um campo em branco.</p>
- <div class="matrix"><b>Dia</b>${['Humor','Disp.','Irrit.','Item','Dor','Sono'].map(t=>'<b>'+t+'</b>').join('')}
+ <div class="matrix"><b>Dia</b>${['Humor','Ener.','Irrit.','Ans.','Item','Dor','Sono'].map(t=>'<b>'+t+'</b>').join('')}
  ${keys.map(k=>{
   const d=db.days[k]||{}
   return `<button onclick="showDaySummary('${k}')">${k.slice(-2)}${d.period?'*':''}</button>`+scales.map(([key,t,ls])=>{
    if(d[key]==null)return '<span>—</span>'
-   const j=key==='appetite'?d[key]+2:d[key]
-   return `<span style="background:${colors[Math.round(j*4/(ls.length-1))]}" aria-label="${t} · ${ls[j]}">${key==='appetite'?level(d[key]):j}</span>`
+   const j=key==='appetite'?d[key]+2:worst(d,key)
+   return `<span style="background:${colors[Math.round(j*4/(ls.length-1))]}" aria-label="${t} · ${ls[j]}">${key==='appetite'?level(d[key]):logs[key]?rangeText(d,key):j}</span>`
   }).join('')
  }).join('')}</div>
- <p>* Início da menstruação. Disposição e humor vão de 0 a 4, assim como a qualidade do sono. Irritabilidade e dor vão de 0 a 3. ${itemHTML()} (coluna Item) vai de −2 a +2.</p></details>`
+ <p>* Início da menstruação. Humor e qualidade do sono vão de 0 a 4. Energia vai de 0 a 5, e 5 é excessiva. Irritabilidade, ansiedade e dor vão de 0 a 3. Dois números, como 1-3, mostram a faixa do dia, e a cor segue o pior momento. ${itemHTML()} (coluna Item) vai de −2 a +2.</p></details>`
 }
 function showDaySummary(k){
  const d=db.days[k]||{},meds=db.med.filter(m=>m.date===k)
- openBox(fullDate(k),fields.map(([key,label,ls])=>`<div class="row">${label}<b>${ls[d[key]]??'—'}</b></div>`).join('')+
+ openBox(fullDate(k),fields.map(([key,label,ls])=>`<div class="row">${label}<b>${ls[d[key]]??'—'}</b></div>${logs[key]?momentsLine(d,key):''}`).join('')+
  `<div class="row"><span>${itemHTML()}</span><b>${appetiteLabels[d.appetite+2]??'—'}</b></div>
  <div class="row">Tempo de sono<b>${d.minutes==null?'—':duration(d.minutes)}</b></div>`+
+ (d.flow!=null?`<div class="row">Sangramento<b>${flowLabels[d.flow]}</b></div>`:'')+(d.cramp!=null?`<div class="row">Cólica<b>${crampLabels[d.cramp]}</b></div>`:'')+
+ (d.context?`<div class="row"><span>Contexto</span><b>${[...new Set(d.context.map(factorName))].map(esc).join(', ')}</b></div>`:'')+
  paceItems.filter(([key])=>d[key]!=null).map(([key,label,ls])=>`<div class="row"><span>${label}</span><b>${ls[d[key]]}</b></div>`).join('')+
- (d.missed?'<p>Dose esquecida</p>':'')+(d.period?'<p>Início da menstruação</p>':'')+meds.map(m=>'<p>'+esc(m.time)+' · '+esc(m.name||'A completar')+' '+esc(m.dose)+'</p>').join('')+moodHistory(d,false))
+ (d.missed?'<p>Dose esquecida</p>':'')+(d.period?'<p>Início da menstruação</p>':'')+meds.map(m=>'<p>'+esc(m.time)+' · '+esc(m.name||'A completar')+' '+esc(m.dose)+'</p>').join(''))
 }
 
 function set(k,v,refresh=true){
  const d=db.days[date]??={}
- if(k==='mood'){
-  if(d.mood===v)return
-  recordMood(d,v)
+ if(logs[k]){
+  if(!recordScale(d,k,v))return
  }else if(d[k]===v||v==='')delete d[k]
  else d[k]=v
- if(!d.pain)delete d.mig
+ if(!d.pain){delete d.mig;delete d.impact}
  if(!Object.keys(d).length)delete db.days[date]
- save('Salvo neste aparelho',refresh)
+ save(logs[k]&&date===today()?fields.find(f=>f[0]===k)[1]+' às '+d[logs[k]].at(-1).time+' · salvo':'Salvo neste aparelho',refresh)
 }
 // Calendar arithmetic works with civil dates. UTC is used only for counting days,
 // never to decide what "today" means on the phone.
+// Stored ids never change meaning. Retired ones stay valid, so old days and backups open.
 const factors = [
- ['pms','Percebi sintomas de TPM'],
- ['sensory','Excesso de estímulos'],
- ['demand','Dia muito exigente'],
+ ['busy','Dia puxado'],
  ['stress','Estresse emocional'],
- ['sensitivity','Maior sensibilidade emocional'],
- ['crying','Episódio de choro'],
+ ['sensory','Excesso de estímulos'],
+ ['focus','Hiperfoco: perdi a hora ou esqueci algo'],
  ['routine','Mudança de rotina'],
+ ['rest','Cochilo'],
+ ['exercise','Caminhada ou exercício'],
+ ['crying','Chorei'],
+ ['demand','Dia muito exigente'],
  ['mental','Trabalho ou estudo intenso'],
- ['focus','Hiperfoco prolongado'],
  ['decisions','Muitas decisões'],
- ['rest','Descanso efetivo'],
+ ['pms','Sintomas de TPM'],
+ ['sensitivity','Maior sensibilidade emocional'],
  ['pleasure','Atividade prazerosa']
 ]
+const contextIds=['busy','stress','sensory','focus','routine','rest','exercise']
+const busyParts=['demand','mental','decisions'],retired=['pms','sensitivity','pleasure']
+const factorName=id=>id==='none'?'Nada de especial':factors.find(f=>f[0]===id)[1]
+const marked=(d,id)=>{const c=d?.context||[];return c.includes(id)||id==='busy'&&busyParts.some(x=>c.includes(x))}
+const reported=[...contextIds,'crying',...retired].map(id=>[id,factorName(id)+(retired.includes(id)?' (antigo)':'')])
 const civilTime = k => Date.parse(k+'T00:00:00Z')
 const realDate = k => typeof k==='string' && /^\d{4}-\d{2}-\d{2}$/.test(k) &&
  Number.isFinite(civilTime(k)) && new Date(civilTime(k)).toISOString().slice(0,10)===k
@@ -303,17 +341,47 @@ function cycleEstimate(starts){
 function validFactors(values){
  return Array.isArray(values) && values.length>0 &&
   new Set(values).size===values.length &&
-  (values.length===1&&values[0]==='none'||values.every(x=>factors.some(([id])=>id===x)))
+  (values.every(x=>x==='none'||x==='crying')||values.every(x=>factors.some(([id])=>id===x)))
 }
 function toggleFactor(id){
- const row=db.days[date]??={}
- const current=row.context||[]
- const result=current.includes(id)?current.filter(x=>x!==id):
-  id==='none'?['none']:[...current.filter(x=>x!=='none'),id]
+ const row=db.days[date]??={},current=row.context||[]
+ const same=x=>x===id||id==='busy'&&busyParts.includes(x)
+ const result=marked(row,id)?current.filter(x=>!same(x)):
+  id==='none'?[...current.filter(x=>x==='crying'),'none']:[...current.filter(x=>id==='crying'||x!=='none'),id]
  if(result.length)row.context=result
  else delete row.context
  if(!Object.keys(row).length)delete db.days[date]
  save()
+}
+const flowLabels=['Nenhum','Escape','Leve','Moderado','Intenso'],crampLabels=['Sem cólica','Leve','Moderada','Intensa']
+// Bleeding that belongs to a period: logged days from its start, allowing one blank day.
+function periodDays(days,start,next){
+ const found=[]
+ for(let k=start,gap=0;gap<2&&(!next||k<next);k=later(k,1)){
+  if(days[k]?.flow>0){found.push(k);gap=0}
+  else if(k!==start)gap++
+ }
+ return found
+}
+function cyclesPanel(begin,end){
+ const all=startsOf(db.days),starts=all.filter(k=>k<=end&&k>=later(begin,-62)).slice(-6)
+ const inside=new Set(all.flatMap((k,i)=>periodDays(db.days,k,all[i+1])))
+ const logged=Object.keys(db.days).filter(k=>k>=begin&&k<=end)
+ const outside=logged.filter(k=>db.days[k].flow>0&&!inside.has(k)),cramps=logged.filter(k=>db.days[k].cramp>0)
+ if(!starts.length&&!outside.length&&!cramps.length)return ''
+ const rows=starts.map(k=>{
+  const i=all.indexOf(k),next=all[i+1],bled=periodDays(db.days,k,next),heavy=bled.filter(x=>db.days[x].flow===4).length
+  const cramp=Object.keys(db.days).filter(x=>x>=later(k,-2)&&x<=(bled.at(-1)||later(k,4))&&db.days[x].cramp>0).length
+  const near=[-2,-1,0,1,2].map(n=>db.days[later(k,n)]||{}),rated=near.filter(d=>d.pain!=null).length
+  return `<tr><th scope="row">${shortDate(k)}${i?'<br><small>'+pluralDays(between(all[i-1],k))+' de ciclo</small>':''}</th><td>${bled.length?pluralDays(bled.length)+(heavy?'<br><small>'+heavy+(heavy===1?' intenso':' intensos')+'</small>':''):'—'}</td><td>${cramp?pluralDays(cramp):'—'}</td><td>${near.some(d=>d.mig)?'Sim':rated?'Não<br><small>'+rated+'/5 dias com resposta</small>':'—'}</td></tr>`
+ }).join('')
+ return `<section class="follow cycles"><h2>Ciclo</h2>${rows?`<table><thead><tr><th>Início</th><th>Sangrou</th><th>Cólica</th><th>Enxaqueca¹</th></tr></thead><tbody>${rows}</tbody></table>`:''}
+ <div class="row"><span>Sangramento fora da menstruação</span><b>${pluralDays(outside.length)}</b></div><div class="row"><span>Dias com cólica no período</span><b>${pluralDays(cramps.length)}</b></div>
+ <small>¹ De 2 dias antes até o 3º dia da menstruação, a janela da ICHD-3. O traço indica falta de registro. Dias sem marcar não confirmam ausência de sangramento.</small></section>`
+}
+function cycleDay(){
+ const starts=startsOf(db.days),{number,next}=cycleAt(starts,date)
+ return number&&(next||date<=cycleEstimate(starts).last)?'<br>Dia '+number+' do ciclo':''
 }
 function cycleCard(){
  const starts=startsOf(db.days),c=cycleAt(starts,date)
@@ -321,7 +389,7 @@ function cycleCard(){
  if(c.lastStart){
   const startText='Início em '+fullDate(c.lastStart)
   if(c.next){
-   line='<b>'+startText+'</b><br>Próximo início registrado em '+fullDate(c.next)+'.'
+   line='<b class="cycle-day">Dia '+c.number+' do ciclo</b><br>'+startText+'. Próximo em '+fullDate(c.next)+'.'
   }else{
    const prediction=cycleEstimate(starts)
    const {first,last,center,count}=prediction
@@ -329,50 +397,60 @@ function cycleCard(){
    if(date>last){
     line='<b>Último início em '+fullDate(c.lastStart)+'</b><br>A janela estimada já passou. Confira se falta registrar algum início.'
    }else{
-    line='<b>'+startText+' · Dia '+c.number+' do ciclo</b><br>'
-    if(!center)line+='Estimativa padrão de '+format(first)+' a '+format(last)+' (28 a 30 dias).'
-    else line+='Próximo início estimado perto de '+format(center)+' pela mediana dos últimos '+count+' intervalos.'+
-     (first!==last?' Faixa pelas datas anotadas · '+format(first)+' a '+format(last)+'.':'')+
-     '<br><small>Se faltou anotar um início, a estimativa pode mudar.</small>'
+    line='<b class="cycle-day">Dia '+c.number+' do ciclo</b><br>'+startText+'.<br>'
+    if(!center)line+='Próxima: entre '+format(first)+' e '+format(last)+', pela estimativa padrão.'
+    else line+='Próxima: perto de '+format(center)+(first!==last?', entre '+format(first)+' e '+format(last):'')+', pelos últimos '+count+' intervalos.'
    }
   }
- }else line='Registre o primeiro dia da menstruação, mesmo que tenha sido há alguns dias.'
- return `<div class="cycle"><h3>Ciclo menstrual</h3><p>${line}</p>
- ${!db.days[date]?.period?'<button class="wide" onclick="editStart()">Minha menstruação começou</button>':''}
- ${starts.length?'<button class="wide plain" onclick="listStarts()">Ver ou corrigir datas</button>':''}</div>`
+ }else line='<b class="cycle-day">Ciclo</b><br>Registre o primeiro dia da menstruação, mesmo que tenha sido há alguns dias.'
+ const d=db.days[date]||{}
+ const noted=[d.flow!=null?(d.flow?'Fluxo: ':'')+(d.flow?flowLabels[d.flow].toLowerCase():'Sem sangramento'):'',d.cramp!=null?(d.cramp?'cólica '+crampLabels[d.cramp].toLowerCase():'sem cólica'):''].filter(Boolean).join(' · ')
+ const pick=(k,title,ls)=>`<h3>${title}</h3><div class="options" role="group" aria-label="${title}">${ls.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>`
+ const maybe=d.flow>1&&!d.period&&(!c.lastStart||c.number>10)
+ return `<section class="cycle-card"><p>${line}</p>
+ ${d.period?'<p><b>Início da menstruação registrado neste dia.</b></p>':'<button class="wide start" onclick="editStart()">Minha menstruação começou</button>'}
+ <details id="bleed" data-day="${date}"><summary>Sangramento ou cólica <small>· ${noted||'só quando tiver'}</small></summary>
+ ${pick('flow','Sangramento',flowLabels)}${maybe?'<p>Se este é o primeiro dia da menstruação, confirme no botão acima.</p>':''}${pick('cramp','Cólica',crampLabels)}</details>
+ ${starts.length?'<button class="wide plain" onclick="listStarts()">Ver ou corrigir datas</button>':''}</section>`
 }
-const factorGroups=[
- ['Demanda cognitiva',['mental','focus','decisions']],
- ['Recuperação',['rest','pleasure']],
- ['Outros fatores',['sensory','stress','sensitivity','crying','routine','demand','pms']]
-]
 function contextCard(d){
- const picked=d.context||[]
- const chip=id=>{
-  const label=id==='none'?'Nenhum fator relevante':factors.find(f=>f[0]===id)[1]
-  return `<button data-factor="${id}" aria-pressed="${picked.includes(id)}" onclick="toggleFactor('${id}')">${label}</button>`
- }
- return `<details id="context" data-day="${date}"><summary>Contexto do dia <small>· opcional</small></summary>
- ${factorGroups.map(([label,ids])=>`<div class="factor-group" role="group" aria-label="${label}"><h3>${label}</h3><div class="chips">${ids.map(chip).join('')}</div></div>`).join('')}
- <div class="chips">${chip('none')}</div>
- <button class="plain wide" onclick="contextHelp()">Quando marcar cada opção?</button>
- <small>Marque quantos quiser. Sem seleção, o contexto fica em branco.</small>
- ${cycleCard()}</details>`
+ const chip=id=>`<button data-factor="${id}" aria-pressed="${marked(d,id)}" onclick="toggleFactor('${id}')">${factorName(id)}</button>`
+ const old=(d.context||[]).filter(id=>retired.includes(id)||busyParts.includes(id))
+ return `<section id="context" data-day="${date}"><b>O que aconteceu hoje?</b> <small>· opcional</small>
+ <div class="chips" role="group" aria-label="Contexto do dia">${[...contextIds,'none'].map(chip).join('')}</div>
+ ${old.length?'<small>Marcações antigas guardadas: '+old.map(factorName).join(', ')+'.</small>':''}
+ <button class="plain wide" onclick="contextHelp()">Quando marcar cada opção?</button></section>`
 }
 // Optional comparison with the person's own usual state. Blank never means "no".
 const paceItems=[
  ['wake','Sono e energia ao acordar',['Dormi o que preciso','Dormi pouco, acordei sem energia','Dormi pouco, acordei com energia']],
- ['speed','Pensamento, fala ou atividade',['Como de costume','Um pouco acima','Muito acima']],
- ['impulse','Gastos, promessas, projetos ou exposição',['Como de costume','Um pouco acima','Muito acima']],
- ['confidence','Autoconfiança',['Abaixo do habitual','Como de costume','Um pouco acima','Muito acima']]
+ ['thought','Pensamento',['Lento','Habitual','Acelerado','Muito acelerado']],
+ ['body','Corpo, fala e atividade',['Lento','Habitual','Agitado','Muito agitado']],
+ ['speed','Pensamento, fala ou atividade (junto, antigo)',['Como de costume','Um pouco acima','Muito acima']],
+ ['impulse','Gastos, promessas, projetos ou exposição',['Habitual','Um pouco acima','Muito acima']],
+ ['confidence','Autoconfiança',['Abaixo','Habitual','Um pouco acima','Muito acima']]
 ]
-const paceRaised=d=>!!d&&(d.wake===2||d.speed>0||d.impulse>0||d.confidence>1)
+// 'speed' joined thought and body until version 6. It is shown only on days that have it.
+const crossed=d=>d.thought>1&&d.body===0
+const paceUsual={thought:1,body:1,impulse:0,confidence:1}
+// One strong item, two mild ones, or little sleep with energy. A single mild item is not enough.
+function paceRaised(d){
+ if(!d)return false
+ const mild=(d.speed>0)+(d.thought>1)+(d.body>1)+(d.impulse>0)+(d.confidence>1)
+ return d.wake===2||d.energy===5||d.speed===2||d.thought===3||d.body===3||d.impulse===2||d.confidence===3||mild>1
+}
+const allUsual=d=>Object.entries(paceUsual).every(([k,v])=>d[k]===v)
+function setUsual(){
+ const d=db.days[date]??={}
+ if(allUsual(d))for(const k in paceUsual)delete d[k]
+ else Object.assign(d,paceUsual)
+ if(!Object.keys(d).length)delete db.days[date]
+ save()
+}
 function paceCard(d){
- const n=paceItems.filter(([k])=>d[k]!=null).length
- return `<details id="pace" data-day="${date}"><summary>Ritmo do dia <small>· ${n?n+' de '+paceItems.length:'opcional'}</small></summary>
- <p>Compare com o seu habitual, não com o de outras pessoas.</p>
- ${paceItems.map(([k,t,ls])=>`<div class="factor-group" role="group" aria-label="${t}"><h3>${t}</h3><div class="chips">${ls.map((l,j)=>`<button data-pace="${k+j}" aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div></div>`).join('')}
- <small>Toque de novo para limpar. Em branco significa sem resposta.</small></details>`
+ return `<section id="pace" data-day="${date}"><b>Ritmo do dia</b> <small>· comparado ao seu normal</small>
+ <div class="chips"><button aria-pressed="${allUsual(d)}" onclick="setUsual()">Tudo habitual</button></div>
+ ${paceItems.slice(1).filter(([k])=>k!=='speed'||d.speed!=null).map(([k,t,ls])=>`<div class="factor-group" role="group" aria-label="${t}"><h3>${t}</h3><div class="options">${ls.map((l,j)=>`<button data-pace="${k+j}" aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${ls[j]}</button>`).join('')}</div></div>`).join('')}</section>`
 }
 // Longest run of consecutive dates with something above usual, and longest stretch
 // without any entry between the first entry ever made and the end of the period.
@@ -383,7 +461,7 @@ function paceSummary(data,begin,end){
  let run=0,gap=0,answered=0,raised=0,longest={n:0},silence={n:0}
  for(let k=begin;k<=end;k=later(k,1)){
   const d=data.days[k]
-  if(d&&paceItems.some(([key])=>d[key]!=null))answered++
+  if(d&&(d.energy===5||paceItems.some(([key])=>d[key]!=null)))answered++
   if(paceRaised(d)){raised++;run++}else run=0
   if(run>longest.n)longest={n:run,from:later(k,1-run),to:k}
   gap=first&&k>first&&!logged.has(k)?gap+1:0
@@ -400,13 +478,16 @@ function paceReport(begin,end){
  const span=x=>pluralDays(x.n)+' · '+shortDate(x.from)+(x.n>1?' a '+shortDate(x.to):'')
  const keys=Object.keys(db.days).filter(k=>k>=begin&&k<=last)
  const line=(a,b)=>`<div class="row"><span>${a}</span><b${b.length<9?' style="white-space:nowrap"':''}>${b}</b></div>`
- return `<section><h2>Ritmo do dia</h2><small>${pluralDays(answered)} com resposta</small>
- ${answered?paceItems.map(([k,t,ls])=>{
+ const spread=([k,t,ls])=>{
   const v=keys.map(x=>db.days[x][k]).filter(x=>x!=null)
-  return v.length?`<p><b>${t}</b></p>`+ls.map((l,j)=>line(l,v.filter(x=>x===j).length+'/'+v.length)).join(''):''
- }).join('')+line('Dias com algum item acima do habitual',raised+'/'+answered)+(raised?line('Maior sequência acima do habitual',span(longest)):''):''}
+  return v.length?(t?`<p><b>${t}</b></p>`:'')+ls.map((l,j)=>line(l,v.filter(x=>x===j).length+'/'+v.length)).join(''):''
+ },detail=paceItems.map(spread).join('')
+ const tired=keys.map(k=>db.days[k]).filter(d=>d.thought!=null&&d.energy!=null)
+ const pairs=keys.map(k=>db.days[k]).filter(d=>d.thought!=null&&d.body!=null)
+ return `<section><h2>Ritmo do dia</h2><small>${pluralDays(answered)} com resposta</small>
+ ${answered?(pairs.length?line('Pensamento acelerado com corpo lento',pairs.filter(crossed).length+'/'+pairs.length):'')+(tired.length?line('Pensamento acelerado com energia baixa',tired.filter(d=>d.thought>1&&d.energy<2).length+'/'+tired.length):'')+line('Dias acima do habitual',raised+'/'+answered)+(raised?line('Maior sequência acima do habitual',span(longest)):'')+(detail?'<details class="more"><summary>Respostas detalhadas</summary>'+detail+'</details>':''):''}
  ${silence.n>=4?line('Maior intervalo sem nenhum registro',span(silence)):''}
- <p>Dormir pouco e acordar com energia conta como acima do habitual. Dias em branco interrompem a sequência. Um intervalo sem registros pode ter muitos motivos. Estes itens não fazem diagnóstico.</p></section>`
+ <p>Energia excessiva ou dormir pouco e acordar com energia conta como acima do habitual. Também conta um item muito acima ou dois um pouco acima. Um só item um pouco acima não conta. Dias em branco interrompem a sequência. Um intervalo sem registros pode ter muitos motivos. Estes itens não fazem diagnóstico.</p></section>`
 }
 function listStarts(){
  const starts=startsOf(db.days).reverse()
@@ -453,9 +534,9 @@ function editStart(from=''){
  }
 }
 function contextSummary(days,keys){
- const logged=keys.filter(k=>days[k]?.context)
- const groups=[...factors,['none','Nenhum fator relevante']].map(([id,label])=>{
-  const dates=logged.filter(k=>days[k].context.includes(id))
+ const logged=keys.filter(k=>days[k]?.context?.some(id=>id!=='crying'))
+ const groups=[...reported,['none',factorName('none')]].map(([id,label])=>{
+  const dates=keys.filter(k=>marked(days[k],id))
   const pain=dates.map(k=>days[k].pain).filter(v=>v!=null)
   return {id,label,count:dates.length,pain:pain.filter(v=>v>0).length,evaluated:pain.length}
  }).filter(r=>r.count)
@@ -470,12 +551,7 @@ function painRelation(starts,k){
 // Count each exposure date once per row. Follow-up uses calendar dates,
 // including the next month, and never substitutes zero for a missing rating.
 function energyAfter(days,keys){
- const mental=factorGroups[0][1]
- const marked=(k,id)=>days[k]?.context?.includes(id)
- const groups=[...factors,['none','Nenhum fator relevante']].map(([id,label])=>
-  [id==='pms'?'Sintomas de TPM':label,keys.filter(k=>marked(k,id))])
- const both=keys.filter(k=>mental.some(id=>marked(k,id))&&marked(k,'rest'))
- if(both.length)groups.push(['Demanda cognitiva e descanso efetivo',both])
+ const groups=[...reported,['none',factorName('none')]].map(([id,label])=>[label,keys.filter(k=>marked(days[k],id))])
  return groups.filter(([,dates])=>dates.length).map(([label,dates])=>({
   label,counts:[0,1,2].map(offset=>{
    const values=dates.map(k=>days[later(k,offset)]?.energy).filter(Number.isInteger)
@@ -483,26 +559,69 @@ function energyAfter(days,keys){
   })
  }))
 }
+// Exercise is compared with the FOLLOWING night, saved on the next date. Days without the
+// mark only count after its first use, so older records are not read as "no exercise".
+function exercisePanel(keys){
+ const days=db.days,first=Object.keys(days).filter(k=>marked(days[k],'exercise')).sort()[0]
+ const base=keys.filter(k=>first&&k>=first&&days[k]?.context)
+ const rows=[['Com caminhada ou exercício',true],['Sem essa marcação',false]].map(([label,yes])=>{
+  const nights=base.filter(k=>marked(days[k],'exercise')===yes).map(k=>days[later(k,1)]||{})
+  const rated=nights.map(d=>d.sleep).filter(Number.isInteger),timed=nights.map(d=>d.minutes).filter(Number.isInteger)
+  return {label,good:rated.filter(v=>v>=3).length,rated:rated.length,timed:timed.length,mean:timed.length?Math.round(timed.reduce((a,b)=>a+b,0)/timed.length):null}
+ })
+ if(!rows[0].rated&&!rows[0].timed)return ''
+ return `<section class="follow"><h2>Exercício e a noite seguinte</h2><table><thead><tr><th>Dia</th><th>Sono bom ou ótimo</th><th>Tempo médio de sono</th></tr></thead>
+ <tbody>${rows.map(r=>`<tr><th scope="row">${r.label}</th><td>${r.rated?r.good+'/'+r.rated:'—'}</td><td>${r.timed?duration(r.mean)+'<br><small>n='+r.timed+'</small>':'—'}</td></tr>`).join('')}</tbody></table>
+ <small>Cada dia é comparado com o sono anotado na manhã seguinte. Poucos registros enganam, e a tabela não indica causa.</small></section>`
+}
+// Consecutive days marked as a change of routine. A run still open today has no "after".
+function routineGroups(days,begin,end){
+ const on=k=>marked(days[k],'routine'),g={alone:[],next:[],other:[],first:[],second:[],third:[],after:[]}
+ for(let k=begin;k<=end;k=later(k,1)){
+  const prev=later(k,-1),next=later(k,1)
+  if(on(k)){
+   let n=1
+   while(on(later(k,-n)))n++
+   if(n===1&&!on(next)){if(next<=today())g.alone.push(k)}
+   else g[n===1?'first':n===2?'second':'third'].push(k)
+  }else if(on(prev))g[on(later(prev,-1))?'after':'next'].push(k)
+  else if(days[k])g.other.push(k)
+ }
+ return g
+}
+function routinePanel(end){
+ const last=end>today()?today():end,begin=later(last,-89),g=routineGroups(db.days,begin,last)
+ if(!g.alone.length&&!g.first.length)return ''
+ const tests=[['Humor ruim ou péssimo','mood',v=>v<2],['Irritabilidade moderada ou intensa','irritability',v=>v>=2],['Ansiedade moderada ou intensa','anxiety',v=>v>=2],['Energia baixa ou nula','energy',v=>v<2],['Cefaleia','pain',v=>v>0]]
+ const table=(title,cols)=>`<table aria-label="${title}"><thead><tr><th>${title}</th>${cols.map(([t])=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${tests.map(([label,key,test])=>`<tr><th scope="row">${label}</th>${cols.map(([,keys])=>{
+  const v=keys.map(k=>worst(db.days[k],key)).filter(x=>x!=null)
+  return '<td>'+(v.length?v.filter(test).length+'/'+v.length:'—')+'</td>'
+ }).join('')}</tr>`).join('')}</tbody></table>`
+ return `<section class="follow routine"><h2>Mudança de rotina · 90 dias</h2>
+ ${g.alone.length?table('Dia isolado',[['No dia',g.alone],['Dia seguinte',g.next],['Demais dias',g.other]]):''}
+ ${g.first.length?table('Dias seguidos',[['1º dia',g.first],['2º dia',g.second],['3º ou mais',g.third],['Depois',g.after]]):''}
+ <small>2/5 significa que aconteceu em 2 de 5 dias com resposta. Poucos dias enganam, e a tabela não indica causa.</small></section>`
+}
 function energyPanel(keys){
  const groups=energyAfter(db.days,keys)
  if(!groups.length)return ''
- return `<section class="follow"><h2>Disposição e contexto</h2>
- <p>Em quantos dias sua disposição foi baixa ou nula?</p>
+ return `<section class="follow"><h2>Energia e contexto</h2>
+ <p>Em quantos dias sua energia foi baixa ou nula?</p>
  <table><thead><tr><th>Fator marcado</th><th>No dia</th><th>1 dia depois</th><th>2 dias depois</th></tr></thead>
  <tbody>${groups.map(({label,counts})=>`<tr><th scope="row">${label}</th>${counts.map(v=>`<td>${v.total?v.low+'/'+v.total:'—'}</td>`).join('')}</tr>`).join('')}</tbody></table>
- <p>2/5 significa disposição baixa ou nula em 2 de 5 dias avaliados. O traço indica que faltam avaliações.</p>
+ <p>2/5 significa energia baixa ou nula em 2 de 5 dias avaliados. O traço indica que faltam avaliações.</p>
  <small>O Compasso acompanha cada data marcada neste mês, mesmo quando os dias seguintes caem no próximo mês. Se um fator se repetir, o mesmo dia pode aparecer em colunas diferentes. Os fatores podem coincidir e não indicam causa.</small></section>`
 }
 function contextReport(keys){
  const {logged,groups}=contextSummary(db.days,keys)
  const starts=startsOf(db.days),inMonth=keys.filter(k=>db.days[k]?.period)
  const pain=keys.filter(k=>db.days[k]?.pain>0).map(k=>[k,painRelation(starts,k)]).filter(([,text])=>text)
- const overview=logged?`<section><h2>Contexto do dia</h2><small>Contexto registrado em ${pluralDays(logged)}. Um dia pode ter mais de um fator.</small>
- ${groups.map(g=>`<div class="row"><span>${g.id==='pms'?'Sintomas de TPM':g.label}<br><small>${g.evaluated?'Cefaleia em '+g.pain+' de '+pluralDays(g.evaluated)+' com avaliação de dor':'Dor sem avaliação'}</small></span><b style="white-space:nowrap">${pluralDays(g.count)}</b></div>`).join('')}</section>`:''
+ const overview=groups.length?`<section><h2>O que aconteceu</h2><small>Contexto registrado em ${pluralDays(logged)}. Um dia pode ter mais de um item.</small>
+ ${groups.map(g=>`<div class="row"><span>${g.label}<br><small>${g.evaluated?'Cefaleia em '+g.pain+' de '+pluralDays(g.evaluated)+' com avaliação de dor':'Dor sem avaliação'}</small></span><b style="white-space:nowrap">${pluralDays(g.count)}</b></div>`).join('')}</section>`:''
  const cycle=inMonth.length||pain.length?`<section class="cycle-report"><h2>Ciclo e cefaleia</h2>
  ${inMonth.length?'<p>Inícios neste mês · '+inMonth.map(fullDate).join(', ')+'</p>':''}
  ${pain.length?'<small>Datas da dor em relação aos inícios registrados, inclusive de outros meses. As estimativas ficam fora deste cálculo.</small>'+pain.map(([k,text])=>`<div class="row"><b>${shortDate(k)}</b><span>${text}</span></div>`).join(''):''}</section>`:''
- return overview+energyPanel(keys)+cycle
+ return {overview,cycle}
 }
 
 // The person names this item on their own device. The name is stored with the diary and
@@ -544,13 +663,14 @@ function appetiteCard(d){
 const appetiteMetrics=[
  ['Tempo médio de sono',d=>d.minutes,duration],
  ['Sono bom ou ótimo',d=>d.sleep>=3,'sleep'],
- ['Humor bom ou ótimo',d=>d.mood>=3,'mood'],
- ['Disposição boa ou ótima',d=>d.energy>=3,'energy'],
+ ['Humor bom ou ótimo',d=>best(d,'mood')>=3,'mood'],
+ ['Energia boa ou ótima',d=>d.energy===3||d.energy===4,'energy'],
  ['Cefaleia',d=>d.pain>0,'pain'],
- ['Irritabilidade moderada ou intensa',d=>d.irritability>=2,'irritability'],
- ['Uso de hipnótico',d=>d.hyp===1,'hyp'],
+ ['Irritabilidade moderada ou intensa',d=>worst(d,'irritability')>=2,'irritability'],
+ ['Ansiedade moderada ou intensa',d=>worst(d,'anxiety')>=2,'anxiety'],
+ ['Uso de hipnótico',d=>d.hyp>0,'hyp'],
  ['Ciclo menstrual',null,'period'],
- ...factors.map(([id,name])=>[name,d=>d.context.includes(id),'context'])
+ ...reported.map(([id,name])=>[name,d=>marked(d,id),'context'])
 ]
 function appetiteByCycle(keys,starts){
  const groups=[[],[],[]]
@@ -561,9 +681,9 @@ function appetiteByCycle(keys,starts){
   else groups[group].push(db.days[k].appetite)
  }
  return `<table aria-label="Por período do ciclo"><caption class="print-only">Por período do ciclo</caption>
- <thead><tr><th>${itemHTML()}</th><th>Antes</th><th>Dias 1–5</th><th>Demais</th></tr></thead>
+ <thead><tr><th>${itemHTML()}</th><th>Semana antes</th><th>Dias 1–5</th><th>Demais</th></tr></thead>
  <tbody>${['Abaixo','Habitual','Acima'].map((name,i)=>`<tr><th>${name}</th>${groups.map(g=>'<td>'+rateCell(g.filter(v=>Math.sign(v)===i-1).length,g.length)+'</td>').join('')}</tr>`).join('')}</tbody></table>
- <p>Dos dias deste mês com avaliação deste item, quantos ficaram abaixo, no habitual ou acima em cada período? Antes inclui os 5 dias anteriores ao início registrado. Demais inclui apenas dias entre dois inícios conhecidos. ${skipped?pluralDays(skipped)+' sem datas suficientes para classificar.':''}</p>`
+ <p>Dos dias deste mês com avaliação deste item, quantos ficaram abaixo, no habitual ou acima em cada período? Semana antes inclui os 7 dias anteriores ao início registrado. Demais inclui apenas dias entre dois inícios conhecidos. ${skipped?pluralDays(skipped)+' sem datas suficientes para classificar.':''}</p>`
 }
 function appetiteTable(keys,index){
  const [label,read,field]=appetiteMetrics[index],numeric=typeof field==='function',starts=startsOf(db.days)
@@ -631,16 +751,29 @@ function backupReminder(){
  <button onclick="backup(false)">Fazer cópia</button><button class="plain" onclick="reminderHidden=true;render()">Agora não</button></section>`
 }
 function day(){
-let d=db.days[date]||{},now=date===today()
-return `<div class="hero"><div><small>${fmt(date,{weekday:'long',day:'numeric',month:'long'})}</small><h1>${now?'Como você está?':'Seu registro'}</h1></div>${art}</div>
+ const d=db.days[date]||{},now=date===today()
+ const tint=['#fae2d6','#e8e4f6','#f8e9c2','#dfede0','#f5e0da','#dfe8ef'],glyph=i=>i===4?'☼':i===5?'≈':icon(i+4)
+ const check=(k,label)=>`<label><input type="checkbox" ${d[k]?'checked':''} onchange="set('${k}',true)"> ${label}</label>`
+ const extra={
+  pain:()=>d.pain?check('mig','Foi enxaqueca')+check('impact','Atrapalhou o que eu tinha para fazer'):'',
+  sleep:()=>`<label class="line" style="margin-bottom:0">Tempo dormido<input aria-label="Tempo dormido em horas e minutos" style="width:115px" placeholder="7h 30" value="${d.minutes==null?'':duration(d.minutes)}" onchange="hours(this)"></label>
+   <div class="chips"><button aria-pressed="${d.wake===2}" onclick="set('wake',2)">Dormi pouco e acordei com energia</button></div>
+   <small>Hipnótico na última noite</small><div class="options">${sleepUseOrder.map(j=>`<button aria-pressed="${d.hyp===j}" onclick="set('hyp',${j})">${sleepUseLabels[j]}</button>`).join('')}</div>`,
+  mood:()=>`<div class="chips"><button data-factor="crying" aria-pressed="${marked(d,'crying')}" onclick="toggleFactor('crying')">Chorei</button></div>`
+ }
+ const scale=([k,t,labels],i)=>`<section><b><span class="dot" style="background:${tint[i]};color:#445c52">${glyph(i)}</span>${t}</b>${logs[k]&&d[k]!=null?`<button class="plain clear-mood" aria-label="Desfazer a última marcação de ${t.toLowerCase()}" onclick="undoScale('${k}')">Desfazer</button>`:''}${i===1?'<small> · última noite</small>':logs[k]&&now?'<small> · agora</small>':''}
+ <div class="options${k==='energy'?' three':''}">${labels.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>${logs[k]?momentsLine(d,k):''}${extra[k]?.()||''}</section>`
+ return `<div class="hero"><div><small>${fmt(date,{weekday:'long',day:'numeric',month:'long'})}${cycleDay()}</small><h1>${now?'Como você está?':'Seu registro'}</h1></div>${art}</div>
 ${now?backupReminder():''}<button class="primary" onclick="quick()">${icon(8)}　${now?'Tomei um medicamento':'Registrar tomada em '+shortDate(date)}</button>
 <button class="wide missed" aria-pressed="${d.missed===true}" onclick="set('missed',true)">${d.missed?'✓ ':''}${now?'Esqueci dose hoje':'Esqueci dose neste dia'}</button>
-<div id="notice" aria-live="polite">${msg||'Toque nas opções · salvamento automático'}</div>${db.med.map((a,i)=>a.date===date?'<button class="row wide" onclick="edit('+i+')">'+esc(a.time)+' · '+esc(a.name||'Completar registro')+' '+esc(a.dose)+'<span>›</span></button>':'').join('')}
-${fields.map(([k,t,labels],i)=>`<section><b><span class="dot" style="background:${['#fae2d6','#e8e4f6','#f8e9c2','#dfede0','#f5e0da'][i]};color:#445c52">${i===4?'☼':icon(i+4)}</span>${t}</b>${k==='mood'&&d.mood!=null?`<button class="plain clear-mood" aria-label="Limpar avaliação de humor do dia" onclick="set('mood','')">Limpar</button>`:''}${i===1?'<small> · última noite</small>':''}<div class="options">${labels.map((l,j)=>`<button aria-pressed="${d[k]===j}" onclick="set('${k}',${j})">${l}</button>`).join('')}</div>${i===1?`<label class="line" style="margin-bottom:0">Tempo dormido<input aria-label="Tempo dormido em horas e minutos" style="width:115px" placeholder="7h 30" value="${d.minutes==null?'':duration(d.minutes)}" onchange="hours(this)"></label><div style="margin-top:14px"><small>Usou hipnótico para dormir na última noite?</small><div class="options">${sleepUseLabels.map((l,j)=>`<button aria-pressed="${d.hyp===j}" onclick="set('hyp',${j})">${l}</button>`).join('')}<button aria-pressed="${d.hyp==null}" onclick="set('hyp','')">Não informar</button></div><small>Vale tanto antes quanto depois da meia-noite.</small></div>`:i===0&&d.pain?'<label><input type="checkbox" '+(d.mig?'checked':'')+' onchange="set(\'mig\',true)"> Foi enxaqueca</label>':''}${i===2?moodHistory(d):''}</section>`).join('')}
+<div id="notice" aria-live="polite">${msg||(now?'Mudou ao longo do dia? Toque de novo, cada horário fica guardado':'Toque nas opções · salvamento automático')}</div>${db.med.map((a,i)=>a.date===date?'<button class="row wide" onclick="edit('+i+')">'+esc(a.time)+' · '+esc(a.name||'Completar registro')+' '+esc(a.dose)+'<span>›</span></button>':'').join('')}
+${[0,1,2,4,5,3].map(i=>scale(fields[i],i)).join('')}
+${paceCard(d)}
 ${appetiteCard(d)}
 ${contextCard(d)}
-${paceCard(d)}
-<button class="wide" onclick="go(1)">Consultar outro dia</button>`}
+${cycleCard()}
+<button class="wide" onclick="go(1)">Consultar outro dia</button>`
+}
 function duration(n){return Math.floor(n/60)+'h '+pad(n%60)}
 function parseMinutes(input){
  const value=input.trim().toLowerCase()
@@ -711,15 +844,26 @@ function shift(n){let d=new Date(month+'-01T12:00');d.setMonth(d.getMonth()+n);m
 function sleepComparison(rows){
  const evaluated=rows.filter(r=>r.sleep!=null||r.minutes!=null||r.energy!=null)
  const groups=[1,0].map(hyp=>{
-  const group=evaluated.filter(r=>r.hyp===hyp)
+  const group=evaluated.filter(r=>hyp?r.hyp>0:r.hyp===0)
   const sleep=group.filter(r=>r.sleep!=null),dur=group.filter(r=>r.minutes!=null),energy=group.filter(r=>r.energy!=null)
   return {hyp,n:group.length,sleep:{n:sleep.length,good:sleep.filter(r=>r.sleep>=3).length},minutes:{n:dur.length,avg:dur.length?Math.round(dur.reduce((a,r)=>a+r.minutes,0)/dur.length):null},energy:{n:energy.length,low:energy.filter(r=>r.energy<=1).length}}
  })
- return {groups,unknown:evaluated.filter(r=>r.hyp!==0&&r.hyp!==1).length}
+ return {groups,unknown:evaluated.filter(r=>r.hyp==null).length}
+}
+function sleepWeeks(end){
+ const last=end>today()?today():end
+ const weeks=Array.from({length:8},(_,i)=>{
+  const to=later(last,-7*(7-i)),days=Array.from({length:7},(_,j)=>db.days[later(to,j-6)]||{})
+  return {from:later(to,-6),count:v=>days.filter(d=>d.hyp===v).length,logged:days.filter(d=>d.hyp!=null).length,sleep:days.map(d=>d.sleep).filter(v=>v!=null)}
+ }).filter(w=>w.logged)
+ if(!weeks.some(w=>w.count(1)||w.count(2)))return ''
+ return `<section class="follow routine"><h2>Hipnótico por semana</h2><table aria-label="Noites por semana"><thead><tr><th>Semana de</th><th>Sem</th><th>Dose menor</th><th>Dose de sempre</th><th>Sono bom</th></tr></thead>
+ <tbody>${weeks.map(w=>`<tr><th scope="row">${shortDate(w.from)}</th><td>${w.count(0)}</td><td>${w.count(2)}</td><td>${w.count(1)}</td><td>${w.sleep.length?w.sleep.filter(v=>v>2).length+'/'+w.sleep.length:'—'}</td></tr>`).join('')}</tbody></table>
+ <small>Número de noites com resposta. Antes da versão 6, "Sim" não informava a dose e aparece como dose de sempre.</small></section>`
 }
 function comparisonPanel(rows){
  const {groups,unknown}=sleepComparison(rows),fraction=(a,b)=>b?a+'/'+b:'—'
- return `<section><h2>Sono e hipnóticos</h2><small>Compare a noite anterior e a disposição ao acordar ou durante o dia seguinte.</small><div class="compare"><span></span><b>Com uso</b><b>Sem uso</b><span>Noites avaliadas¹</span>${groups.map(g=>'<b>'+g.n+'</b>').join('')}<span>Sono bom ou ótimo</span>${groups.map(g=>'<b>'+fraction(g.sleep.good,g.sleep.n)+'</b>').join('')}<span>Tempo médio de sono</span>${groups.map(g=>'<b>'+(g.minutes.n?duration(g.minutes.avg)+'<small> ('+g.minutes.n+' noites)</small>':'—')+'</b>').join('')}<span>Disposição baixa ou nula no dia seguinte</span>${groups.map(g=>'<b>'+fraction(g.energy.low,g.energy.n)+'</b>').join('')}</div><p>¹ Dias com ao menos um dado de sono ou disposição e resposta explícita sobre uso de hipnótico. ${unknown} dia(s) sem essa resposta ficam fora da comparação.</p><small>Os dados descrevem associações, sem demonstrar efeito do medicamento. Cada linha usa somente os registros disponíveis.</small></section>`
+ return `<section><h2>Sono e hipnóticos</h2><small>Compare a noite anterior e a energia ao acordar ou durante o dia seguinte.</small><div class="compare"><span></span><b>Com uso</b><b>Sem uso</b><span>Noites avaliadas¹</span>${groups.map(g=>'<b>'+g.n+'</b>').join('')}<span>Sono bom ou ótimo</span>${groups.map(g=>'<b>'+fraction(g.sleep.good,g.sleep.n)+'</b>').join('')}<span>Tempo médio de sono</span>${groups.map(g=>'<b>'+(g.minutes.n?duration(g.minutes.avg)+'<small> ('+g.minutes.n+' noites)</small>':'—')+'</b>').join('')}<span>Energia baixa ou nula no dia seguinte</span>${groups.map(g=>'<b>'+fraction(g.energy.low,g.energy.n)+'</b>').join('')}</div><p>¹ Dias com ao menos um dado de sono ou energia e resposta explícita sobre uso de hipnótico. ${unknown} dia(s) sem essa resposta ficam fora da comparação.</p><small>Os dados descrevem associações, sem demonstrar efeito do medicamento. Cada linha usa somente os registros disponíveis.</small></section>`
 }
 // Build a local A4 document from the current report, including the selected comparison.
 function reportPDF(root,period,trend=null){
@@ -772,9 +916,9 @@ function reportPDF(root,period,trend=null){
   y+=5
  }
  function row(cells,head=false,cycle=false){
-  const widths=cells.length===7?[48,74,94,97,66,73,59]:cells.length===4?[197,104,104,106]:cells.length===3?[259,126,126]:cycle?[85,426]:[389,122]
+  const widths=cells.length===8?[36,58,86,72,80,73,45,61]:cells.length===5?[163,87,87,87,87]:cells.length===4?[197,104,104,106]:cells.length===3?[259,126,126]:cycle?[85,426]:[389,122]
   const cols=cells.map((v,i)=>wrap(v,widths[i]-12,10))
-  const h=Math.max(...cols.map(c=>c.length))*13+(cells.length===7?4:7)
+  const h=Math.max(...cols.map(c=>c.length))*13+(cells.length===8?4:7)
   room(h)
   if(head)stream+='0.91 0.95 0.93 rg 42 '+(842-y-h+13)+' 511 '+h+' re f\n'
   let x=46
@@ -809,6 +953,7 @@ function reportPDF(root,period,trend=null){
   if(e.nodeType===3){paragraph(e.textContent);return}
   if(e.nodeType!==1)return
   const tag=e.localName,has=c=>e.classList.contains(c)
+  if(tag==='details'&&has('more')){for(const child of e.children)if(child.localName!=='summary')visit(child);return}
   if(['button','label','details','br','select'].includes(tag)||has('bar'))return
   if(tag==='section'){
    if(has('daily-report')){
@@ -850,7 +995,7 @@ function reportPDF(root,period,trend=null){
    if(!colors.has(c))colors.set(c,c.slice(1).match(/../g).map(v=>(parseInt(v,16)/255).toFixed(3)).join(' '))
    return colors.get(c)
   }
-  const n=x=>+x.toFixed(2),X=x=>n(66+x*1.31),Y=a=>n(105+a*1.31)
+  const n=x=>+x.toFixed(2),X=x=>n(66+x*1.31),Y=a=>n(105+a*1.22)
   const painter={
    label:(x,a,t,size,c,bold)=>text(t,X(x),Y(a),n(size*1.1),bold,color(c)),
    stroke:(x,a,x2,b,c,w)=>line(X(x),Y(a),X(x2),Y(b),color(c),n(w*1.13)),
@@ -874,7 +1019,7 @@ function reportPDF(root,period,trend=null){
  }
  if(trend)plotPages(trend)
  start()
- for(const e of root.children)if(['section','p'].includes(e.localName))visit(e)
+ for(const e of root.children)if(['section','p'].includes(e.localName)||e.classList.contains('more'))visit(e)
  pages.push(stream)
  // ASCII streams and hex-encoded WinAnsi text keep byte offsets exact.
  const objects=['<< /Type /Catalog /Pages 2 0 R >>',
@@ -909,18 +1054,18 @@ function exportReport(){
  }catch(err){openBox('PDF indisponível','<p>Não foi possível gerar o arquivo. Você ainda pode usar Imprimir.</p>')}
 }
 
-globalThis.addEventListener?.('beforeprint',()=>swapItem(itemExport()))
+globalThis.addEventListener?.('beforeprint',()=>{swapItem(itemExport());document.querySelectorAll('details.more').forEach(e=>e.open=true)})
 globalThis.addEventListener?.('afterprint',()=>swapItem(itemName()))
 function dailyReport(days,used){
  if(!used.length)return ''
- const cols=['mood','energy','irritability','appetite','pain','sleep']
+ const cols=['mood','energy','irritability','anxiety','appetite','pain','sleep']
  return `<label class="include-grid"><input type="checkbox" onchange="document.getElementById('dailyReport').hidden=!this.checked"> Incluir tabela diária no PDF e na impressão</label>
  <section id="dailyReport" class="daily-report follow" hidden><h2>Dia a dia</h2>
- <p>Humor, disposição e qualidade do sono vão de 0 a 4, do menor ao maior nível. Irritabilidade e dor vão de 0 a 3. ${itemHTML()} vai de −2 a +2, com 0 no habitual. O traço indica ausência de resposta. * Início da menstruação.</p>
- <table><thead><tr><th>Dia</th><th>Humor</th><th>Disposição</th><th>Irritabilidade</th><th>${itemHTML()}</th><th>Dor</th><th>Sono</th></tr></thead>
+ <p>Humor e qualidade do sono vão de 0 a 4, do menor ao maior nível. Energia vai de 0 a 5, e 5 é excessiva. Irritabilidade, ansiedade e dor vão de 0 a 3. Dois números mostram a faixa do dia. ${itemHTML()} vai de −2 a +2, com 0 no habitual. O traço indica ausência de resposta. * Início da menstruação.</p>
+ <table><thead><tr><th>Dia</th><th>Humor</th><th>Energia</th><th>Irritab.</th><th>Ansiedade</th><th>${itemHTML()}</th><th>Dor</th><th>Sono</th></tr></thead>
  <tbody>${days.map(k=>{
   const d=db.days[k]||{}
-  return '<tr><th>'+k.slice(-2)+(d.period?'*':'')+'</th>'+cols.map(c=>'<td>'+(d[c]==null?'—':c==='appetite'?level(d[c]):d[c])+'</td>').join('')+'</tr>'
+  return '<tr><th>'+k.slice(-2)+(d.period?'*':'')+'</th>'+cols.map(c=>'<td>'+(d[c]==null?'—':c==='appetite'?level(d[c]):logs[c]?rangeText(d,c):d[c])+'</td>').join('')+'</tr>'
  }).join('')}</tbody></table></section>`
 }
 // Evolution is a read-only view. All selections are temporary.
@@ -958,7 +1103,8 @@ function buildTrend(data,span,end){
  const scales=[
   ['mood','Humor',0,4,'#246757'],
   ['irritability','Irritabilidade',0,3,'#ab563d'],
-  ['energy','Disposição',0,4,'#536897'],
+  ['anxiety','Ansiedade',0,3,'#8a6a1f'],
+  ['energy','Energia',0,5,'#536897'],
   ['appetite',itemName(),-2,2,'#805486'],
   ['minutes','Tempo de sono',0,maxSleep,'#346f85'],
   ['pain','Cefaleia',0,3,'#a34758'],
@@ -982,11 +1128,11 @@ function paintTrend(d,{label,stroke,dot}){
   const k=later(d.begin,count?Math.round(j*(d.length-1)/count):0)
   const x=trendX(d,k)
   const t=d.length>365?k.slice(5,7)+'/'+k.slice(2,4):shortDate(k)
-  for(const y of [10,495])label(x-13,y,t,9,grey,false)
+  for(const y of [10,526])label(x-13,y,t,9,grey,false)
  }
  const marks=d.records.filter(r=>r.d.period)
  d.scales.forEach(([key,name,min,max,color],row)=>{
-  const t=18+row*66,top=t+19,bottom=top+37
+  const t=18+row*62,top=t+19,bottom=top+37
   const y=v=>bottom-(v-min)*37/(max-min)
   const a=d.records.filter(r=>trendValue(r,key)!=null)
   label(4,t+10,name,11.7,color,true)
@@ -999,7 +1145,7 @@ function paintTrend(d,{label,stroke,dot}){
   if(min<0)stroke(29,y(0),327,y(0),'#a2ada9',.85)
   for(const r of marks){
    const x=trendX(d,r.k)
-   stroke(x,t+14,x,t+62,'#d88572',1.05)
+   stroke(x,t+14,x,t+57,'#d88572',1.05)
   }
   let prev
   const radius=d.length<=40?2.1:d.length<=100?1.45:.88
@@ -1007,6 +1153,8 @@ function paintTrend(d,{label,stroke,dot}){
    const x=trendX(d,r.k),v=y(trendValue(r,key))
    if(key==='med')stroke(x,bottom,x,v,color,Math.max(.85,Math.min(4,170/d.length)))
    else if(prev&&between(prev.k,r.k)===1)stroke(prev.x,prev.v,x,v,color,d.length>100?.85:1.3)
+   const r2=logs[key]&&range(r.d,key)
+   if(r2&&r2[0]!==r2[1])stroke(x,y(r2[0]),x,y(r2[1]),color,d.length>100?1.4:3)
    dot(x,v,radius,color)
    prev={x,v,k:r.k}
   }
@@ -1020,7 +1168,7 @@ function trendSvg(data){
   stroke:(x,y,x2,y2,c,w)=>svg.push(`<path d="M${n(x)} ${n(y)}L${n(x2)} ${n(y2)}" stroke="${c}" stroke-width="${n(w)}"/>`),
   dot:(x,y,r,c)=>svg.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${c}"/>`)
  })
- return `<svg viewBox="0 0 350 504" class="trend-chart" role="img" aria-label="Sete gráficos diários alinhados por data" onclick="inspectTrend(event,this)">${svg.join('')}</svg>`
+ return `<svg viewBox="0 0 350 535" class="trend-chart" role="img" aria-label="Oito gráficos diários alinhados por data" onclick="inspectTrend(event,this)">${svg.join('')}</svg>`
 }
 function inspectTrend(e,svg){
  const box=svg.getBoundingClientRect()
@@ -1075,14 +1223,14 @@ function trendReport(){
  <b>${fullDate(d.begin)} a ${fullDate(d.end)}</b>
  <p>${d.records.length} de ${d.length} dias com registro · <span class="period-key">Início menstrual</span></p>
  ${trendSvg(d)}
- <small>Toque no gráfico para consultar um dia. As lacunas indicam falta de resposta. O sono corresponde à noite anterior. Cada barra mostra o número de tomadas anotadas.</small>
+ <small>Toque no gráfico para consultar um dia. As lacunas indicam falta de resposta. Em humor, irritabilidade e ansiedade, o traço vertical mostra a variação dentro do dia e o ponto, a última marcação. O sono corresponde à noite anterior. Cada barra mostra o número de tomadas anotadas.</small>
  <label>Abrir uma data<input type="date" min="${d.begin}" max="${d.end}" value="${d.records.at(-1).k}" onchange="openTrendDay(this.value)"></label>
  <button class="wide" onclick="openTrendDay(this.previousElementSibling.querySelector('input').value)">Ver detalhes do dia</button></div>
  <section class="follow patterns"><h2>Padrões do período</h2>
  <label>Agrupar dias por<select onchange="trendGrouping(this.selectedIndex)">${compareModes.map(([,t],j)=>`<option ${j===i?'selected':''}>${t.replace('{item}',esc(itemName()))}</option>`).join('')}</select></label>
  <div id="trendTable">${patterns([d.end],i,d.begin)}</div></section>
  ${medStats.size?`<section><h2>Medicamentos</h2><small>Dias com tomada anotada · total de tomadas</small>${Array.from(medStats,([name,s])=>`<div class="row"><span>${esc(name)}</span><b>${pluralDays(s.dates.size)} · ${s.n}×</b></div>`).join('')}</section>`:''}
- ${paceReport(d.begin,d.end)}
+ ${cyclesPanel(d.begin,d.end)}${routinePanel(d.end)}${sleepWeeks(d.end)}${paceReport(d.begin,d.end)}
  <button class="primary" onclick="exportReport()">Exportar PDF do período</button>`
 }
 
@@ -1090,10 +1238,10 @@ function overview(){
  if(page===2&&trendMode)return trendReport()
 let d=new Date(month+'-01T12:00'),n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),days=Array.from({length:n},(_,i)=>month+'-'+pad(i+1)),med=db.med.filter(a=>a.date.startsWith(month)),rows=days.map(k=>db.days[k]||{}),used=days.filter(k=>db.days[k]||med.some(a=>a.date===k)),title=`<h1>${page===1?'Histórico':'Relatório'}</h1>${page===2?reportTabs():''}<div class="line"><button onclick="shift(-1)">‹</button><b>${fmt(days[0],{month:'long',year:'numeric'})}</b><button onclick="shift(1)" ${month>=today().slice(0,7)?'disabled':''}>›</button></div><p>${used.length} de ${n} dias com algum registro no mês, incluindo datas do ciclo e horários de humor</p>`
 if(page===1)return title+`<section><div class="grid">${[...'DSTQQSS'].map(l=>'<small>'+l+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${days.map((k,i)=>`<button class="${db.days[k]?.pain?'pain':used.includes(k)?'past':''}" ${k>today()?'disabled':''} onclick="date='${k}';page=0;msg='';render();scrollTo(0,0)">${i+1}</button>`).join('')}</div><p>Verde · registro &nbsp; Pêssego · cefaleia</p>Toque no dia para consultar ou editar.</section><section><b>Tomadas</b>${med.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(a=>`<button class="wide row" onclick="date='${a.date}';page=0;render();edit(${db.med.indexOf(a)})">${a.date.slice(-2)} · ${esc(a.time)}　${esc(a.name||'Completar')} ${esc(a.dose)} ›</button>`).join('')||'<p>Nenhuma registrada</p>'}</section>`
-let vals=k=>rows.map(r=>r[k]).filter(x=>x!=null),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
-return title+`${together(days)}${patternsPanel(days)}<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${contextReport(days)}${paceReport(days[0],days.at(-1))}<p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p>${dailyReport(days,used)}<button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
+let vals=k=>rows.map(r=>worst(r,k)).filter(x=>x!=null),{overview:happened,cycle}=contextReport(days),mins=vals('minutes'),stat=(t,a)=>`<div class="row"><span>${esc(t)}</span><b>${new Set(a.map(x=>x.date)).size} d · ${a.length}×</b></div>`
+return title+`${together(days)}${patternsPanel(days)}${cyclesPanel(days[0],days.at(-1))}${routinePanel(days.at(-1))}${sleepWeeks(days.at(-1))}<section><h2>Cefaleia</h2><b>Dias com dor · ${vals('pain').filter(Boolean).length} de ${vals('pain').length} com avaliação</b><p>${vals('mig').length} dias marcados como enxaqueca · ${vals('impact').length} em que atrapalhou</p>${fields[0][2].map((l,j)=>bar(l,vals('pain'),j)).join('')}</section>${paceReport(days[0],days.at(-1))}${happened}<details class="more"><summary>Mais detalhes do mês</summary><section><h2>Medicamentos</h2><small>Dias de uso · número de tomadas</small>${cats.map((t,j)=>stat(t,med.filter(a=>a.tags.includes(j)))).join('')}${stat('A completar',med.filter(a=>!a.name))}${stat('Total',med)}<p>Uma tomada pode pertencer a duas categorias. O total conta cada tomada uma vez, pela data do horário registrado.</p>${[...new Set(med.map(a=>a.name).filter(Boolean))].map(t=>stat(t,med.filter(a=>a.name===t))).join('')}</section>${fields.slice(1).map(([k,t,ls])=>`<section><h2>${t}${logs[k]?' · pior momento':''}</h2>${k==='sleep'&&mins.length?'Média de '+duration(Math.round(mins.reduce((a,b)=>a+b)/mins.length))+' em '+mins.length+' noites<br>':''}<small>${vals(k).length} avaliações</small>${ls.map((l,j)=>bar(l,vals(k),j)).join('')}</section>`).join('')}${appetiteReport(days)}${comparisonPanel(rows)}${energyPanel(days)}${exercisePanel(days)}${cycle}</details><p>Campos em branco ficam fora das avaliações. Os totais refletem apenas o que você registrou.</p>${dailyReport(days,used)}<button class="primary" onclick="exportReport()">Exportar PDF</button><button class="wide plain" onclick="window.print()">Imprimir</button>`}
 function bar(l,v,j){let n=v.filter(x=>x===j).length;return '<div class="line"><small>'+l+'</small>'+n+'</div><div class="bar"><div style="width:'+100*n/(v.length||1)+'%"></div></div>'}
-function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Compasso no iPhone</summary><p>Abra o endereço do Compasso no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Para apagar o humor do dia, use Limpar. Tocar no mesmo humor mantém a resposta e os horários. Nas outras escalas, toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Ritmo do dia, compare o dia com o seu habitual, se quiser. Em Contexto do dia, registre fatores e sintomas de TPM se quiser. Para o ciclo, basta confirmar o primeiro dia de cada menstruação. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas ou abra Evolução para comparar períodos maiores e exportar os gráficos em PDF.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta no iCloud Drive, no Google Drive ou em outro serviço com espaço livre.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Compasso e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section>${rescuePanel()}${namesPanel()}${devicePanel()}<section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. As cópias com senha e o original protegido são criptografados pelo Compasso. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small id="offlineState">${offline}</small><p>Compasso · versão ${RELEASE}</p></section>`}
+function settings(){return `<h1>Ajustes</h1><details><summary>Como usar o Compasso no iPhone</summary><p>Abra o endereço do Compasso no Safari. Toque em Compartilhar e em Adicionar à Tela de Início. Caso apareça a opção Abrir como app web, deixe-a ativada. Use o novo ícone sempre que registrar algo.</p><p>Na aba Hoje, toque em qualquer opção para salvar automaticamente. Humor, irritabilidade e ansiedade podem ser marcados várias vezes ao dia, e cada horário fica guardado. Um toque diferente em menos de 10 minutos corrige o anterior. Desfazer retira a última marcação. Nas outras escalas, toque de novo para limpar. O sono corresponde à noite anterior. A pergunta sobre o hipnótico é independente do registro da tomada. Para registrar uma tomada, toque em Tomei um medicamento e complete quando tiver tempo.</p><p>Em Ritmo do dia, compare o dia com o seu habitual. Para o ciclo, confirme o primeiro dia de cada menstruação e marque sangramento ou cólica quando tiver. Em Histórico você pode editar outros dias. Em Relatório, escolha o mês pelas setas ou abra Evolução para comparar períodos maiores e exportar os gráficos em PDF.</p></details><section><h2>Favoritos</h2>${db.fav.map((a,i)=>`<button class="wide row" onclick="edit(${i},true)">${esc(a.name)} ${esc(a.dose)} ›</button>`).join('')}<button class="wide" onclick="edit(-1,true)">+ Adicionar medicamento</button></section><section><h2>Backup com senha</h2><p>Uma cópia leva todo o histórico e os favoritos. Faça uma quando quiser, de preferência semanalmente.</p><ol class="steps"><li>Toque em Criar cópia e escolha uma senha forte.</li><li>Use Salvar em Arquivos e escolha uma pasta no iCloud Drive, no Google Drive ou em outro serviço com espaço livre.</li><li>Confira o arquivo .enc no app Arquivos. Retorne ao Compasso e verifique a cópia com a senha.</li></ol><p>Guarde a senha separadamente, por exemplo no app Senhas da Apple. Sem ela não há recuperação.</p><button class="primary" onclick="backup(false)">Criar cópia</button><button class="wide" onclick="backup(true)">Verificar ou restaurar cópia</button><p>${db.savedCopy?'Última cópia confirmada por você: '+new Date(db.savedCopy).toLocaleDateString('pt-BR'):'Nenhuma cópia confirmada ainda.'}</p><p>${db.verified?'Última leitura de arquivo bem-sucedida: '+new Date(db.verified).toLocaleString('pt-BR'):'Nenhuma leitura de backup verificada ainda.'}</p></section>${rescuePanel()}${namesPanel()}${devicePanel()}<section><h2>Privacidade</h2><p>O diário fica neste navegador, sem senha própria. Quem tiver acesso ao app aberto poderá vê-lo. As cópias com senha e o original protegido são criptografados pelo Compasso. O PDF é legível.</p><p>Use sempre o mesmo ícone. Limpar dados, apagar o app ou trocar de aparelho pode apagar registros. Faça cópias regularmente.</p><small id="offlineState">${offline}</small><p>Compasso · versão ${RELEASE}</p></section>`}
 const themes=[['auto','Automático'],['light','Claro'],['dark','Escuro']]
 function currentTheme(){
  try{return localStorage.getItem('brisa-tema')||'auto'}catch{return 'auto'}
@@ -1158,19 +1306,18 @@ function render(){
   return
  }
  $('nav').hidden=false
- const previous=$('#context')
+ const previous=$('#bleed')
  const keepOpen=previous?.open && previous.dataset.day===date && page===0
  const pace=$('#pace')
- const paceOpen=pace?.open && pace.dataset.day===date && page===0
+ const paceOpen=pace?.dataset?.day===date && page===0
  const activePace=document.activeElement?.dataset?.pace
  const activeFactor=document.activeElement?.dataset?.factor
  $('main').innerHTML=page===0?day():page===3?settings():overview()
  if(keepOpen){
-  $('#context').open=true
-  if(activeFactor)document.querySelector('[data-factor="'+activeFactor+'"]')?.focus({preventScroll:true})
+  $('#bleed').open=true
  }
+ if(activeFactor&&page===0)document.querySelector('[data-factor="'+activeFactor+'"]')?.focus({preventScroll:true})
  if(paceOpen){
-  $('#pace').open=true
   if(activePace)document.querySelector('[data-pace="'+activePace+'"]')?.focus({preventScroll:true})
  }
  $('nav').innerHTML=['Hoje','Histórico','Relatório','Ajustes'].map((t,i)=>`<button class="${page===i?'active':''}" onclick="go(${i})">${icon(i)}${t}</button>`).join('')}
@@ -1180,7 +1327,7 @@ function validBackup(obj){
  if(!obj||typeof obj!=='object'||Array.isArray(obj)||!obj.days||typeof obj.days!=='object'||Array.isArray(obj.days)||!Array.isArray(obj.med)||!Array.isArray(obj.fav))return false
  const validDate=realDate
  const medOk=a=>a&&typeof a.name==='string'&&typeof a.dose==='string'&&Array.isArray(a.tags)&&a.tags.every(t=>Number.isInteger(t)&&t>=0&&t<cats.length)
- return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> k==='moodLog'?Array.isArray(v)&&v.length>0&&v.every(a=>a&&validTime(a.time)&&Number.isInteger(a.value)&&a.value>=0&&a.value<=4):k==='appetite'?validAppetite(v):k==='period'||k==='missed'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1:[...fields,...paceItems].some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&validTime(a.time)&&(!('note'in a)||typeof a.note==='string'))
+ return Object.entries(obj.days).every(([d,r])=>validDate(d)&&r&&typeof r==='object'&&!Array.isArray(r)&&Object.entries(r).every(([k,v])=> logLimit[k]?Array.isArray(v)&&v.length>0&&v.every(a=>a&&validTime(a.time)&&Number.isInteger(a.value)&&a.value>=0&&a.value<=logLimit[k]):k==='appetite'?validAppetite(v):k==='period'||k==='missed'||k==='impact'?v===true:k==='context'?validFactors(v):k==='mig'?typeof v==='boolean':k==='minutes'?Number.isInteger(v)&&v>=0&&v<=1440:k==='hyp'?v===0||v===1||v===2:[...fields,...paceItems,['flow','',flowLabels],['cramp','',crampLabels]].some(([f,t,l])=>k===f&&Number.isInteger(v)&&v>=0&&v<l.length)))&&obj.fav.every(medOk)&&obj.med.every(a=>medOk(a)&&validDate(a.date)&&validTime(a.time)&&(!('note'in a)||typeof a.note==='string'))
 }
 // Keep the original file format. Format metadata lives inside the encrypted
 // data, so archives created before version 5 still use the same reader.

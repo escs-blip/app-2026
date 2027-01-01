@@ -52,8 +52,14 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',applyTheme
 .appetite th:first-child{width:25%}
 .appetite table :is(td,th){padding:9px 1px;font-size:13px}
 @media(max-width:500px){.appetite .options{grid-template-columns:repeat(3,1fr)}}
-.patterns th:first-child{width:37%}.patterns :is(th,td){overflow-wrap:anywhere;font-size:13px;padding:9px 2px}.patterns td small{font-size:12px}.matrix{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:stretch;text-align:center;font-size:clamp(10px,3vw,13px)}.matrix>*{display:grid;place-items:center;min-height:32px;border-radius:6px}.matrix button{font-size:12px;padding:2px}.matrix b{font-weight:500}.matrix span{font-size:13px}@media print{.timeline,.patterns label{display:none}}
+.patterns th:first-child{width:37%}.patterns :is(th,td){overflow-wrap:anywhere;font-size:13px;padding:9px 2px}.patterns td small{font-size:12px}.matrix{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;align-items:stretch;text-align:center;font-size:clamp(10px,3vw,13px)}.matrix>*{display:grid;place-items:center;min-height:32px;border-radius:6px}.matrix button{font-size:12px;padding:2px}.matrix b{font-weight:500}.matrix span{font-size:13px}@media print{.timeline,.patterns label{display:none}}
 [hidden]{display:none!important}
+.cycle-card p{margin:0 0 10px}.cycle-day{font:normal 24px Georgia;color:#294c43}.cycle-card .start{background:#f5e5dd;color:#824633}
+.cycle-card details{padding:12px 14px;margin:10px 0 0;border-radius:15px}.cycle-card h3{font-size:15px;margin:14px 0 0}.cycle-card .options{margin-top:8px}
+.follow.cycles th:first-child,.follow.routine th:first-child{width:31%}.follow:is(.cycles,.routine) :is(th,td){font-size:13px;padding:9px 1px;hyphens:auto}.routine table+table{margin-top:18px}#bleed .options:first-of-type{display:grid;grid-template-columns:repeat(3,1fr)}#bleed .options button{margin:0}section section details.more,section>details.more{border:0;padding:12px 0 0;margin:0}
+.options.three{display:grid;grid-template-columns:repeat(3,1fr)}#pace .options{margin-top:8px}#pace .options button{padding:8px 4px}
+.moments{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;color:inherit}
+.more>section{border:0;border-top:1px solid #e8e8df;border-radius:0;margin:10px 0 0;padding:14px 0 0}
 .clear-mood{float:right;min-height:38px;padding:5px 10px;color:#496c60;text-decoration:underline;text-underline-offset:3px}
 #pastTime{appearance:none;min-height:44px}
 #timeError,#restoreError{color:#973d2d}
@@ -97,6 +103,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',applyTheme
 [data-theme=dark] .chips button:not([aria-pressed=true]){background:#2c3a35;color:#dbe6e0}
 [data-theme=dark] #context [data-factor][aria-pressed=true]{background:#3b7a67}
 [data-theme=dark] .cycle button:not(.plain){background:#4a342b;color:#f3cdbb}
+[data-theme=dark] .cycle-day{color:#dbe6e0}[data-theme=dark] .cycle-card .start{background:#4a342b;color:#f3cdbb}[data-theme=dark] .more>section{border-color:#33423c}
 [data-theme=dark] .missed{background:#4a342b;color:#f3cdbb}
 [data-theme=dark] button.missed[aria-pressed=true]{background:#a65c43;color:#fff}
 [data-theme=dark] :is(.row,.cycle,.compare>*,.follow th,.follow td){border-color:#33423c}
@@ -118,5 +125,5 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',applyTheme
 [data-theme=dark] dialog::backdrop{background:#000a}
 }
 </style>
-<header><span class="brand">Compasso</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="updateNotice" role="status"></div><div id="warn" role="alert"></div><main><p id="opening">Abrindo o diário…</p></main><nav></nav><dialog></dialog><script src="app.js?v=97cd4f145cf0b801"></script></html>
+<header><span class="brand">Compasso</span><button class="plain" onclick="go(3)">Ajustes ⚙</button></header><div id="updateNotice" role="status"></div><div id="warn" role="alert"></div><main><p id="opening">Abrindo o diário…</p></main><nav></nav><dialog></dialog><script src="app.js?v=6de92ec464ca6f3a"></script></html>
 
